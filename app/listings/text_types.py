@@ -7,7 +7,8 @@ the listing's summary of coming renovations and the evidence of its other
 renovations, both of which describe work that is still to come.
 
 Runs when an analysis is saved (imports and the Analyzer) and, for listings
-stored earlier, in the `listing_matching` scheduler job (`backfill_text_types`).
+stored earlier, once per scheduler start in the `listing_matching` job
+(`backfill_text_types`).
 A type the listing already has is never added twice.
 """
 
@@ -153,8 +154,9 @@ def add_text_types(listing: Listing) -> list[ListingRenovation]:
 def backfill_text_types(*, limit: int = 2000) -> int:
     """Listings analysed before these types existed: add the types their text
     mentions and match them to the profiles. Returns the number of listings
-    changed. Cheap to repeat: only listings whose text hints at a type they do
-    not have are read."""
+    changed. Only listings whose text hints at a type they do not have are
+    read, but the hints are looser than the patterns, so the same listings are
+    read again on every call: the scheduler runs this once per start."""
     from sqlalchemy import or_
 
     from app.listings.services import match_listing

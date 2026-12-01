@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import exists, not_
+from sqlalchemy import exists, func, not_
 from sqlalchemy.orm import joinedload
 
 from app.extensions import db
@@ -79,8 +79,28 @@ def _last_activity_at(lead_id: int, organization_id: int) -> datetime | None:
     return row.created_at if row else None
 
 
-def _days_since_contact(lead: Lead, organization_id: int, now: datetime) -> int | None:
-    last = _last_activity_at(lead.id, organization_id)
+def _last_activity_map(lead_ids, organization_id: int) -> dict[int, datetime]:
+    """{lead id: newest activity time} in one query, for loops over many leads."""
+    ids = list(lead_ids)
+    if not ids:
+        return {}
+    rows = (
+        db.session.query(Activity.lead_id, func.max(Activity.created_at))
+        .filter(Activity.organization_id == organization_id, Activity.lead_id.in_(ids))
+        .group_by(Activity.lead_id)
+        .all()
+    )
+    return {lead_id: last for lead_id, last in rows}
+
+
+_UNKNOWN = object()
+
+
+def _days_since_contact(lead: Lead, organization_id: int, now: datetime, last=_UNKNOWN) -> int | None:
+    """Days since the lead's newest activity (else last_contacted_at). Pass
+    `last` from _last_activity_map to skip the per-lead query."""
+    if last is _UNKNOWN:
+        last = _last_activity_at(lead.id, organization_id)
     if last is None:
         last = lead.last_contacted_at
     return days_since(last, now=now)
@@ -485,10 +505,11 @@ class DashboardTodayService:
             )
             .all()
         )
+        last_activity = _last_activity_map((lead.id for lead in active_leads), organization_id)
         for lead in active_leads:
             if lead.id in seen_lead_ids:
                 continue
-            contact_days = _days_since_contact(lead, organization_id, now)
+            contact_days = _days_since_contact(lead, organization_id, now, last_activity.get(lead.id))
             if contact_days is None:
                 contact_days = max(0, (now - _ensure_aware(lead.created_at)).days)
 

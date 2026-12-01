@@ -742,25 +742,12 @@ def dashboard():
     if period not in (1, 7, 30):
         period = 30
 
-    stats = _get_cached_dashboard_stats(organization_id, period_days=period)
-    extended = AnalyticsService.get_dashboard_extended_metrics(organization_id)
-    won_deals_chart = AnalyticsService.get_won_deals_monthly_chart(organization_id)
-    sales_projection_chart = AnalyticsService.get_sales_projection_chart(organization_id)
-    pipeline_stages = AnalyticsService.get_pipeline_stages_donut(organization_id)
-    loss_reasons = AnalyticsService.get_loss_reasons_donut(organization_id)
-
-    from app.users.models import Organization, User
-    from app.leads.models import PipelineStage
+    # Only what dashboard/index.html shows. The charts, forecast and stats
+    # that used to be computed here were never rendered, and together they
+    # loaded every active lead about five times on each visit.
+    from app.users.models import Organization
 
     org = Organization.query.get(organization_id)
-    org_users = User.query.filter_by(organization_id=organization_id, is_active=True).order_by(
-        User.email
-    ).all()
-    stages = (
-        PipelineStage.query.filter_by(organization_id=organization_id)
-        .order_by(PipelineStage.order_index)
-        .all()
-    )
 
     now = datetime.now(timezone.utc)
     end_date = now.date().isoformat()
@@ -769,25 +756,16 @@ def dashboard():
     activity_feed = AnalyticsService.get_recent_activity(organization_id)
     from app.tasks.services import TaskService
 
-    tasks_today = TaskService.get_due_today(current_user.id, organization_id)
     tasks_overdue = TaskService.get_overdue(organization_id, user_id=current_user.id)
-    recent_tasks = TaskService.get_recent(organization_id, current_user.id, limit=5)
-    from app.calendar.services import CalendarService
-
-    upcoming_meetings = CalendarService.get_upcoming_meetings(
-        current_user.id, organization_id, limit=3
-    )
     from app.proposals.services import ProposalService
 
     open_proposals_count = ProposalService.get_open_count(organization_id)
-    accepted_proposals_month = ProposalService.get_accepted_this_month_total(organization_id)
     from app.forms.services import WebFormService
 
     form_submissions_today = WebFormService.submissions_today_count(organization_id)
     from app.analytics.currency import currency_symbol, get_default_currency
     from app.analytics.prediction import PredictionService
 
-    forecast = PredictionService.calculate_forecast(organization_id, period_days=30)
     high_potential = PredictionService.get_high_potential_leads(organization_id, limit=5)
     org_currency = get_default_currency(organization_id)
 
@@ -843,23 +821,10 @@ def dashboard():
         period=period,
         start_date=start_date,
         end_date=end_date,
-        org_users=org_users,
-        stages=stages,
-        stats=stats,
-        extended=extended,
-        won_deals_chart=won_deals_chart,
-        sales_projection_chart=sales_projection_chart,
-        pipeline_stages=pipeline_stages,
-        loss_reasons=loss_reasons,
         activity_feed=activity_feed,
-        tasks_today_count=len(tasks_today),
         tasks_overdue_count=len(tasks_overdue),
-        recent_tasks=recent_tasks,
-        upcoming_meetings=upcoming_meetings,
         open_proposals_count=open_proposals_count,
-        accepted_proposals_month=accepted_proposals_month,
         form_submissions_today=form_submissions_today,
-        sales_forecast=forecast,
         high_potential_leads=high_potential,
         org_currency=org_currency,
         currency_symbol=currency_symbol(org_currency),

@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from flask import current_app
+from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 
 from app.analytics.models import PredictionLog
@@ -649,10 +650,17 @@ Return ONLY a JSON object:
 
     @staticmethod
     def get_high_potential_leads(organization_id: int, limit: int = 5) -> list[dict]:
-        leads = Lead.query.filter(
-            Lead.organization_id == organization_id,
-            Lead.status == "active",
-        ).all()
+        # top N in SQL instead of loading every active lead
+        potential = func.coalesce(Lead.close_probability, 0) * func.coalesce(Lead.deal_value, 0)
+        leads = (
+            Lead.query.filter(
+                Lead.organization_id == organization_id,
+                Lead.status == "active",
+            )
+            .order_by(potential.desc(), Lead.id.asc())
+            .limit(limit)
+            .all()
+        )
         scored = []
         for lead in leads:
             prob = float(lead.close_probability or 0)

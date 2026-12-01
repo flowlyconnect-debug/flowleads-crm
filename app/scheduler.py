@@ -268,6 +268,13 @@ def register_scheduler_jobs(scheduler: BlockingScheduler, app) -> None:
                 db.session.rollback()
                 logger.exception("Weekly search job creation failed")
 
+    # Text types of listings analysed before the types existed. New analyses
+    # get them in save_analysis, so this is needed once per scheduler start
+    # (i.e. after a deploy that adds types), not every 10 minutes: its ILIKE
+    # prefilter also finds listings the exact patterns reject, and those were
+    # re-read on every run.
+    text_types_state = {"done": False}
+
     def run_listing_matching():
         """Rebuild matches for changed profiles. Matches then wait on the
         customer's Kohteet page; only another apartment of a housing company
@@ -288,7 +295,9 @@ def register_scheduler_jobs(scheduler: BlockingScheduler, app) -> None:
                 backfill_company_keys()  # listings stored before housing-company keys
                 from app.listings.text_types import backfill_text_types
 
-                backfill_text_types()  # renovation types read from the listing text
+                if not text_types_state["done"]:
+                    backfill_text_types()  # renovation types read from the listing text
+                    text_types_state["done"] = True
                 matched = rematch_profiles()
                 merge_into_existing_leads()
                 refresh_scores()  # timing and freshness change with time

@@ -201,6 +201,16 @@ class DevelopmentConfig(Config):
 class ProductionConfig(Config):
     DEBUG = False
     SESSION_COOKIE_SECURE = True
+    if (Config.SQLALCHEMY_DATABASE_URI or "").startswith(("postgres://", "postgresql")):
+        # A stuck connect or a runaway query must not hold a web worker until
+        # gunicorn kills it (120 s). DB_STATEMENT_TIMEOUT_MS=0 turns the limit off.
+        SQLALCHEMY_ENGINE_OPTIONS = {
+            **Config.SQLALCHEMY_ENGINE_OPTIONS,
+            "connect_args": {
+                "connect_timeout": int(_env_or_default("DB_CONNECT_TIMEOUT_S", "10")),
+                "options": "-c statement_timeout=" + str(int(_env_or_default("DB_STATEMENT_TIMEOUT_MS", "30000"))),
+            },
+        }
 
 
 def _testing_calendar_fernet_key() -> str:
