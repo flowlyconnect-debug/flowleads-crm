@@ -119,8 +119,11 @@ def _safe_mailgun_error(exc: Exception) -> str:
         return "Email provider authentication failed (check MAILGUN_API_KEY and region)."
     if msg in ("Mailgun HTTP 403", "Forbidden") or msg.startswith("HTTP Error 403"):
         return "Email provider refused the message (Mailgun 403)."
-    if "timeout" in msg.lower():
+    if "timeout" in msg.lower() or "timed out" in msg.lower():
         return "Email provider request timed out."
+    if isinstance(exc, (urllib.error.URLError, ConnectionError, OSError)) or msg.startswith("<urlopen error"):
+        # no network / DNS / proxy: the raw "<urlopen error ...>" means nothing to a user
+        return "Email provider could not be reached."
     if len(msg) > 500:
         return msg[:500]
     return msg or "Email send failed."
@@ -188,7 +191,14 @@ def _mailgun_send(
     from_email: str,
     domain: str | None = None,
     reply_to: str | None = None,
+    track_clicks: bool = True,
 ) -> tuple[bool, str | None, str | None]:
+    """Send one message through Mailgun.
+
+    track_clicks=False turns Mailgun's click tracking off for this message.
+    Account mails (invites, password links) need it off: tracking rewrites the
+    link to Mailgun's tracking host, which breaks it when that host has no DNS
+    record or no HTTPS, and a one-time token should not pass through it."""
     api_key = current_app.config.get("MAILGUN_API_KEY")
     domain = (domain or "").strip() or current_app.config.get("MAILGUN_DOMAIN")
 
@@ -205,6 +215,7 @@ def _mailgun_send(
             "html": body_html,
             "text": body_text,
             **({"h:Reply-To": reply_to} if reply_to else {}),
+            **({} if track_clicks else {"o:tracking-clicks": "no"}),
         }
     ).encode("utf-8")
 
@@ -475,6 +486,7 @@ class EmailService:
             body_text=body_text,
             from_name=from_name,
             from_email=from_email,
+            track_clicks=False,
         )
         return {"success": ok, "message_id": message_id, "error": error}
 
@@ -514,6 +526,7 @@ class EmailService:
             body_text=body_text,
             from_name=from_name,
             from_email=from_email,
+            track_clicks=False,
         )
         return {"success": ok, "message_id": message_id, "error": error}
 
@@ -549,6 +562,7 @@ class EmailService:
             body_text=body_text,
             from_name=from_name,
             from_email=from_email,
+            track_clicks=False,
         )
         return {"success": ok, "message_id": message_id, "error": error}
 
@@ -589,6 +603,7 @@ class EmailService:
             body_text=body_text,
             from_name=from_name,
             from_email=from_email,
+            track_clicks=False,
         )
         return {"success": ok, "message_id": message_id, "error": error}
 
