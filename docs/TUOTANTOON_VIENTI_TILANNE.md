@@ -510,6 +510,10 @@ Korjaus (#47): sääntö on asetuksen `PAST_RENOVATIONS_EXCLUDED` takana, oletuk
 16:27 kierros ei enää poistanut mitään. Palautus (omistajan päätös, `app/listings/restore.py`): ajastin palauttaa
 käynnistyessään kerran poistuneet kohteet hiljaisesti (päivätty vanhoiksi, ei "uusia kohteita" -viestejä), enintään
 asiakkaan menettämän määrän; audit-lokin rivi `targets_restored_2026_12_03` kertoo tuloksen.
+**Tehty 16:47 UTC (#48):** kaikki 390 palautettiin (21:26, 22:74, 23:69, 24:69, 25:52, 26:74, 27:26, ohitettuja 0);
+odottavia kohteita asiakkaittain taas täsmälleen kuten ennen julkaisua (21:545, 22:1207, 23:850, 24:851, 25:1273,
+26:1207, 27:546; yhteensä 6479), mikään palautettu rivi ei ole "uusi". Profiilien, liidien, käyttäjien, tallennettujen
+hakujen ja asetusten tarkistussummat samat kuin 15:32 UTC; `smoke_http.py` 0 virhettä.
 
 **Löydös:** sovelluksen yöllinen varmuuskopio epäonnistuu joka yö (`backup_failed: BACKUP_S3_BUCKET is not configured`
 audit-lokissa), vaikka ajastimen loki sanoo "executed successfully". Ks. Seuraavaksi kohta 1.
