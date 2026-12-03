@@ -658,11 +658,16 @@ def _best_renovation(
     from app.listings.housing import company_outlook
     from app.listings.stages import too_old
 
-    # the company's combined outlook (app/listings/forecast.py) decides what is
-    # still coming: a type it dropped (done since, say) is no target any more
-    outlook = company_outlook([listing])
-    if outlook is not None:
-        wanted &= {r.remonttityyppi for r in outlook}
+    # PAST_RENOVATIONS_EXCLUDED (off by default, app/config.py): the company's
+    # combined outlook (app/listings/forecast.py) decides what is still coming,
+    # so a type it dropped (done since, say) is no target any more, and a
+    # renovation dated years back is none either. Register estimates always
+    # follow the outlook: they come from it.
+    strict = bool(current_app.config.get("PAST_RENOVATIONS_EXCLUDED", False))
+    if strict or listing.is_estimate:
+        outlook = company_outlook([listing])
+        if outlook is not None:
+            wanted &= {r.remonttityyppi for r in outlook}
     best = None
     for renovation in listing.renovations:
         if renovation.remonttityyppi not in wanted:
@@ -673,7 +678,7 @@ def _best_renovation(
             continue
         if limit_year is not None and renovation.timing_year is not None and renovation.timing_year > limit_year:
             continue
-        if too_old(renovation, now):
+        if strict and too_old(renovation, now):
             continue  # dated years back and not going on: most likely done
         if best is None or renovation.confidence > best.confidence:
             best = renovation

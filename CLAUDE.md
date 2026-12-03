@@ -35,8 +35,8 @@ Full design: `docs/ARKKITEHTUURI_KOHDEKATALOGI.md`. In short:
   Rows with a renovation type are matched at once (targets on Kohteet); text-only rows go to the Analyzer (`fetch_detail: false`).
 - **Kohteet = what fits the profile** (18.11.2026; no fixed count): a housing company is visible when its wanted renovation
   is **decided or planned** and starts within the profile's window (`SearchProfile.timing_within_years`, default
-  `app/search/constants.py::DEFAULT_TIMING_YEARS` 2 = this year and the next two, set by onboarding/invites and migration
-  `a0b1c2d3e4f5`; empty = any year; unknown years never exclude; `services.roll_timing_windows()` rematches when the year
+  `app/search/constants.py::DEFAULT_TIMING_YEARS` 2 = this year and the next two, set by onboarding/invites for new
+  profiles only; migration `a0b1c2d3e4f5` is a no-op: existing customer profiles are never changed; empty = any year; unknown years never exclude; `services.roll_timing_windows()` rematches when the year
   turns). Only a need goes to the closed **Ennakoi** section under the list (`?tab=need` shows all). Each row says why in
   one sentence (`target_services.why_line`: furthest stage first, start year, estimate, contact). The less used filters
   (start year, building type, order, plain-language search, saved searches) sit under "Lisää hakuehtoja".

@@ -1,6 +1,6 @@
 # Tuotantoon vienti – tilanne ja jatko
 
-Päivitetty 18.11.2026. Tämä on jatkomuistio: kun käyttäjä sanoo
+Päivitetty 3.12.2026. Tämä on jatkomuistio: kun käyttäjä sanoo
 **"Jatka FlowLeadsin tuotantoon vientiä"**, lue tämä tiedosto ja jatka kohdasta
 "Seuraavaksi". Päivitä tiedosto, kun kohtia valmistuu.
 
@@ -430,7 +430,8 @@ tietää miksi ne näkyvät eikä joudu selaamaan. Muutokset:
 - Tarve-välilehti → suljettu Ennakoi-osio listan alla.
 - Jokaisella rivillä selkokielinen syy; "päätetty"- ja "kuuma"-merkit poistettu (syy kertoo saman).
 - Harvemmin tarvitut hakuehdot "Lisää hakuehtoja" -kohdan taakse; alue on edelleen Koko Suomi ja asiakas rajaa sitä.
-- Migraatio `a0b1c2d3e4f5`: profiilit ilman aikaikkunaa saavat oletuksen ja täsmätään uudelleen (asiakkaan oma arvo säilyy).
+- Migraatio `a0b1c2d3e4f5`: alun perin profiilit ilman aikaikkunaa olisivat saaneet oletuksen. **3.12. muutettu tyhjäksi**
+  (omistajan päätös): nykyisiä profiileja ei muuteta, vain uudet saavat oletuksen.
   Käyttöönotto ja kutsut asettavat saman oletuksen; vuoden vaihtuessa ikkuna siirtyy.
 
 ## Tehty 18.11.2026 (8): asiakasseuranta ja asiakastiedotteet
@@ -481,19 +482,49 @@ Kaikki 650 näkyvää osumaa pysyivät näkyvissä migraatiossa; ikkunan ulkopuo
 4. `python scripts/smoke_http.py https://flowleads-crm-zv0a.onrender.com` ja Render Shellissä `flask smoke-check`.
 5. Analyzer-workflow n8n:ään uudelleen; asiakastiedote lähetetään.
 
+## Tehty 3.12.2026: kaikki valmiit haarat tuotantoon
+
+Lähtötaso otettiin tuotannosta ennen ensimmäistä muutosta (rivimäärät ja md5-tarkistussummat: organisaatiot,
+käyttäjät, hakuprofiilit, liidit, tallennetut haut, asetukset) ja tarkistettiin jokaisen julkaisun jälkeen:
+profiilit, käyttäjät, liidit, tallennetut haut ja asetukset pysyivät identtisinä, kaikki 6 479 kohdetta näkyvissä.
+
+1. **PR #44** (live 15:41): pätkimisen korjaus. Täsmäysajo ~30 s → 10,5 s (ensimmäinen ajo, sis. kertaluonteisen
+   taustapäivityksen), Gunicorn gthread 4 säiettä, Postgres `statement_timeout` 30 s.
+2. **PR #45** (live 15:55): tiliviestien linkit `APP_BASE_URL`:sta ja Mailgunin klikkiseuranta pois niistä,
+   `flowleads.flowly.fi` oletusosoitteeksi, kaikkien sivujen läpikäyntitesti ja sen korjaukset.
+3. **PR #46** (live 15:57) = PR #42 sovitettuna: migraatioketju jatkettu mainin päästä, 10 migraatiota alle sekunnissa
+   (`b1c2d3e4f5a6`). `a0b1c2d3e4f5` tyhjä: alkuperäinen olisi antanut kaikille 7 profiilille 2 vuoden ikkunan.
+   Ajastimen raskaat taustapäivitykset kerran käynnistyksessä. `render.yaml` lisäsi `PYTHONUNBUFFERED=1` (blueprint sync).
+
+Jätetty pois: `claude/epic-newton-n1znbe` (hakuprofiili vain superadminille; omistajan päätös: asiakas muokkaa yhä),
+`claude/gifted-bell-t90rkn` (korvattu mainin `flask purge-organizations`-komennolla), `claude/confident-mccarthy-ik3js0`
+(12 toimialaa), `claude/flowleads-login-product-page-w3cmbw` ja `feature/dashboard-mission-control` (vanhentuneet),
+prospektointityökalu ja käyttöohjeet (eivät ole sovelluskoodia). Alkuperäinen PR #42 on yhä auki; sen voi sulkea.
+
+**Ensimmäinen ajastinkierros #46:n jälkeen (16:07–16:08, 85 s, ei virheitä):** 1998 ilmoitusta taloyhtiöiksi (1995
+taloyhtiötä), 3526 ennustetta, vaiheet 2071 remontille. **Se poisti 140 odottavaa kohdetta** (asiakkaittain 1–42):
+tekstityyppien taustapäivitys täsmäsi ilmoituksia uudelleen, ja #42:n uusi sääntö (remontin vuosi yli vuoden takana
+= todennäköisesti tehty, tai taloyhtiön ennuste pudotti urakan) poisti ne. Liidit, profiilit ja tallennetut haut
+eivät muuttuneet. Korjaus: sääntö on asetuksen `PAST_RENOVATIONS_EXCLUDED` takana, oletuksena pois (täsmäys kuten ennen
+#42:ta). Poistuneet 140 eivät palaa itsestään; päätös palautuksesta on omistajan (palautus näyttäisi ne "uusina").
+
+**Löydös:** sovelluksen yöllinen varmuuskopio epäonnistuu joka yö (`backup_failed: BACKUP_S3_BUCKET is not configured`
+audit-lokissa), vaikka ajastimen loki sanoo "executed successfully". Ks. Seuraavaksi kohta 1.
+
 ## Seuraavaksi
 
 Käyttäjän tehtävät (vaativat tilejä ja avaimia):
 
-0. **Uusi domain `flowleads.flowly.fi` (19.11.2026).** Vaihda Renderin web-palvelun `APP_BASE_URL`
+0. **Uusi domain `flowleads.flowly.fi` (19.11.2026; koodin oletukset tuotannossa 3.12.).** Analyzer-workflow (uusi kenttä `vaihe`) pitää myös tuoda n8n:ään uudelleen. Vaihda Renderin web-palvelun `APP_BASE_URL`
    arvoon `https://flowleads.flowly.fi` (ajastin perii sen). Siitä tulevat sähköpostien linkit (koosteet,
    sekvenssien peruutuslinkit, kuukausiraportti). Vaihda samalla Mailgunin webhook-osoite ja, jos
    kalenteriavaimet on asetettu, `GOOGLE_REDIRECT_URI` / `MICROSOFT_REDIRECT_URI` sekä OAuth-sovellusten
    osoitteet. Tuo n8n Cloudiin uudelleen generoidut työnkulut (CRM-osoite on nyt uusi domain). Vanha
    https://flowleads-crm-zv0a.onrender.com toimii yhä, joten mikään ei ole rikki ennen vaihtoa.
-1. **Varmuuskopiot.** S3-yhteensopiva bucket (esim. Cloudflare R2 tai Backblaze B2) ja `BACKUP_S3_*`-muuttujat:
-   kirjoitusavain vain ajastimelle, lukuavain webille (ks. `render.yaml`). Audit-lokissa on yksi
-   `backup_failed` eikä yhtään onnistunutta; syytä ei saatu selville. Sen jälkeen testikopio ja palautuskoe.
+1. **Varmuuskopiot (kiireellinen).** S3-yhteensopiva bucket (esim. Cloudflare R2 tai Backblaze B2) ja `BACKUP_S3_*`-muuttujat:
+   kirjoitusavain vain ajastimelle, lukuavain webille (ks. `render.yaml`). Syy selvisi 3.12.: `BACKUP_S3_BUCKET` puuttuu,
+   joten jokainen yöajo epäonnistuu. Sen jälkeen testikopio ja palautuskoe. Siihen asti ainoa kopio on Renderin oma
+   Postgres-palautus (Recovery).
 2. **Redis.** Renderissä ei ole Key Value -instanssia; rate limit on muistissa ja per worker. Luo instanssi ja
    aseta `REDIS_URL` web-palveluun (ajastin perii sen).
 3. **Ympäristömuuttujien tarkistus** Renderin dashboardista: `APP_BASE_URL`, Mailgun-avaimet ja
