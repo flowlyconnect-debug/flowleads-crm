@@ -107,9 +107,10 @@ Taloyhtiöt-sivusta. Kaikki näyttivät oikeilta.
 3. **Sopivuusluku eroaa listalla ja kortilla:** listan "Sopivuus" on kortin pisteet × 0,9 plus asiakkaan
    omasta toiminnasta opittu ±25 (esim. kortilla 84 → listalla 76). Näin on suunniteltu, mutta asiakas voi
    ihmetellä eroa.
-4. **Luokat (A/B/C/T) täyttyvät vasta tunnin välein ajettavassa pisteytyksessä** (`target_scores`).
-   Jokainen deploy käynnistää ajastimen uudelleen, joten ensimmäinen ajo oli noin 17.37 UTC. Sen jälkeen
-   pelkät tarpeet siirtyvät Ennakoi-osioon, kuten on suunniteltu.
+4. **Luokat (A/B/C/T) laskettiin ensimmäisen kerran 17.37 UTC** tunnin välein ajettavassa pisteytyksessä
+   (`target_scores`, 22 s, ei virheitä). Tulos: A 208, B 3 743, C 2 421 ja T 107. Yhtään kohdetta ei poistunut
+   (odottavia edelleen 6 479). Pelkät tarpeet siirtyivät Ennakoi-osioon, asiakkaittain 6–35 (21: 6, 22: 8,
+   23: 35, 24: 35, 25: 9, 26: 8, 27: 6). Profiilien ja liidien tarkistussummat ovat ennallaan.
 
 ## Sinun tehtäväsi
 
