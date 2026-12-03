@@ -378,8 +378,12 @@ def test_disconnect_route(app, client):
 def test_meeting_without_calendar_connection_is_local(app, client):
     """16.11.2026: the Tapaamiset tab was a dead end before Google/Outlook was
     connected. A meeting is now stored in FlowLeads' own calendar."""
+    from datetime import time, timedelta
+    from zoneinfo import ZoneInfo
+
     from app.leads.models import Activity
 
+    day = (datetime.now(ZoneInfo("Europe/Helsinki")) + timedelta(days=2)).date()
     ctx = _setup_org(app, "cal-local")
     with app.app_context():
         lead = LeadService.create(
@@ -392,14 +396,16 @@ def test_meeting_without_calendar_connection_is_local(app, client):
     assert 'data-open-modal="meeting-modal"' in page and "Yhdistä kalenteri" not in page
     response = client.post(
         f"/leads/{lead_id}/meetings/schedule",
-        json={"title": "Katselmus", "start_at": "2026-11-24T13:00", "duration_minutes": 60},
+        json={"title": "Katselmus", "start_at": day.strftime("%Y-%m-%dT13:00"), "duration_minutes": 60},
     )
     assert response.status_code == 200, response.get_data(as_text=True)
     with app.app_context():
         event = CalendarEvent.query.filter_by(lead_id=lead_id).one()
         assert (event.provider, event.is_synced, event.status) == ("local", False, "scheduled")
-        assert event.start_at.replace(tzinfo=timezone.utc) == datetime(2026, 11, 24, 11, 0, tzinfo=timezone.utc)  # 13.00 Finnish time
+        expected = datetime.combine(day, time(13, 0), tzinfo=ZoneInfo("Europe/Helsinki")).astimezone(timezone.utc)
+        assert event.start_at.replace(tzinfo=timezone.utc) == expected  # 13.00 Finnish time
         assert Activity.query.filter_by(lead_id=lead_id, type="meeting_scheduled").count() == 1
         event_id = event.id
-    assert "Katselmus" in client.get("/calendar?week=2026-11-23").get_data(as_text=True)
+    # the calendar shows upcoming meetings: the date must stay in the future (was 24.11.2026)
+    assert "Katselmus" in client.get("/calendar").get_data(as_text=True)
     assert client.post(f"/calendar/events/{event_id}", json={"action": "cancel"}).status_code in (200, 302)
