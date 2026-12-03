@@ -154,6 +154,13 @@ class Config:
     # environment variable, no new deploy (docs/TUOTANTOON_VIENTI_TILANNE.md "Kytkimet").
     # The profile's timing window ("alkaa viimeistään"); off = every year shows
     PROFILE_TIMING_WINDOW_ENABLED = os.environ.get("PROFILE_TIMING_WINDOW_ENABLED", "true").lower() in ("1", "true", "yes")
+    # Stricter matching from the 18.11.2026 release: a renovation dated more than
+    # a year back (app/listings/stages.py::too_old) and a type the housing
+    # company's outlook dropped are no targets. Off by default: when a listing is
+    # matched again (text-type backfill at every scheduler start, a new analysis,
+    # a profile change) it would delete targets customers already see, so it is
+    # turned on only once that is decided (3.12.2026 it removed 140 at once).
+    PAST_RENOVATIONS_EXCLUDED = os.environ.get("PAST_RENOVATIONS_EXCLUDED", "false").lower() in ("1", "true", "yes")
     # Asiakasseuranta's counters (app/core/usage.py)
     USAGE_TRACKING_ENABLED = os.environ.get("USAGE_TRACKING_ENABLED", "true").lower() in ("1", "true", "yes")
     # the daily e-mail to superadmins when a customer turns "Tarkista"
@@ -293,6 +300,8 @@ class TestingConfig(Config):
     TARGETS_VISIBLE_LIMIT = 0
     TARGETS_MIN_TIER = "C"
     TARGETS_NEED_LIMIT = -1  # no Tarve tab: the older tests' renovations have no timing
+    # the 18.11. tests test the stricter rule; tests/test_past_renovations_flag.py the default
+    PAST_RENOVATIONS_EXCLUDED = True
     LOGIN_RATE_LIMIT = "1000/minute"
     API_RATE_LIMIT = _env_or_default("TEST_API_RATE_LIMIT", "1000/hour")
     FORM_SUBMISSION_RATE_LIMIT = _env_or_default("TEST_FORM_SUBMISSION_RATE_LIMIT", "1000/hour")
