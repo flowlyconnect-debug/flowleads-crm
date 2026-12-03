@@ -108,15 +108,31 @@
   color: var(--lp-ink);
 }
 
-.lp-solo__qr {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
+/* 2FA setup: QR code + manual key. Side by side on a computer; on a phone
+   (touch, narrow) the manual method comes first, because a phone cannot scan
+   a QR code shown on its own screen. */
+.lp-solo__methods {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
   margin-top: 12px;
 }
 
-.lp-solo__qr img {
+.lp-solo__method {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lp-solo__method-title {
+  margin: 0;
+  color: var(--lp-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.lp-solo__method--qr img {
   width: 176px;
   height: 176px;
   padding: 8px;
@@ -125,29 +141,71 @@
   background: #fff;
 }
 
-.lp-solo__secret {
-  flex: 1;
-  min-width: 180px;
+.lp-solo__key {
+  margin: 0;
+  padding: 12px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 12px;
+  border: 1px solid var(--lp-border);
+  border-radius: 10px;
+  background: var(--lp-bg);
   font-size: 14px;
+}
+
+.lp-solo__key dt {
   color: var(--lp-ink-3);
 }
 
-.lp-solo__secret code,
+.lp-solo__key dd {
+  margin: 0;
+  color: var(--lp-ink);
+  word-break: break-word;
+}
+
+.lp-solo__key code,
 .lp-solo__codes code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color: var(--lp-ink);
 }
 
-.lp-solo__secret code {
-  display: block;
-  margin-top: 6px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--lp-bg);
-  border: 1px solid var(--lp-border);
-  font-size: 14px;
-  word-break: break-all;
+.lp-solo__key code {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   user-select: all;
+}
+
+.lp-solo__only-touch {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse), (max-width: 560px) {
+  .lp-solo__methods {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lp-solo__method--manual {
+    order: -1;
+  }
+
+  .lp-solo__only-touch {
+    display: block;
+  }
+
+  .lp-solo .lp-btn.lp-solo__only-touch {
+    display: flex;
+  }
+
+  .lp-solo__only-pointer {
+    display: none;
+  }
+
+  .lp-solo__method--qr .lp-solo__method-title::before {
+    content: "Tai toisella laitteella: ";
+    font-weight: 400;
+    color: var(--lp-ink-3);
+  }
 }
 
 .lp-solo__codes {
@@ -260,4 +318,8 @@
   .lp-solo__codes {
     grid-template-columns: 1fr;
   }
+}
+
+.lp-solo .lp-btn {
+  text-align: center;
 }

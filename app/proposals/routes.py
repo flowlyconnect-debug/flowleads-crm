@@ -59,6 +59,14 @@ def _guard():
     _require_ui_role()
 
 
+def _form_line_items():
+    raw = request.form.get("line_items") or "[]"
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return raw  # rejected by the service as invalid lines
+
+
 @proposals_bp.route("", methods=["GET"])
 @require_role(*UI_ROLES)
 @require_2fa
@@ -90,15 +98,21 @@ def create_proposal():
         lead_id = request.form.get("lead_id", type=int)
         data = {
             "title": request.form.get("title"),
-            "line_items": json.loads(request.form.get("line_items") or "[]"),
+            "line_items": _form_line_items(),
         }
+    try:
+        lead_id = int(lead_id or 0)
+    except (TypeError, ValueError):
+        lead_id = 0
     if not lead_id:
+        if wants_json_response():
+            return json_error("validation_error", "Lead is required.", 400)
         flash("Lead is required.", "danger")
         return redirect(url_for("proposals.list_proposals", **_org_query_suffix(organization_id)))
 
     try:
         proposal = ProposalService.create(
-            int(lead_id), data, current_user.id, organization_id
+            lead_id, data, current_user.id, organization_id
         )
         db.session.commit()
         if wants_json_response():
@@ -151,7 +165,7 @@ def update_proposal(proposal_id: int):
             "notes": request.form.get("notes"),
             "discount_percent": request.form.get("discount_percent"),
             "tax_percent": request.form.get("tax_percent"),
-            "line_items": json.loads(request.form.get("line_items") or "[]"),
+            "line_items": _form_line_items(),
         }
     try:
         proposal = ProposalService.update(

@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import secrets
 from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from flask import url_for
 from sqlalchemy.orm import joinedload
@@ -100,9 +100,28 @@ def _log_proposal_activity(
     )
 
 
+def _decimal(value, field: str) -> Decimal:
+    try:
+        number = Decimal(str(value))
+    except InvalidOperation as exc:
+        raise ProposalServiceError(f"Virheellinen luku: {field}.", "validation_error") from exc
+    if not number.is_finite():
+        raise ProposalServiceError(f"Virheellinen luku: {field}.", "validation_error")
+    return number
+
+
+def _parse_date(value: str) -> date:
+    try:
+        return date.fromisoformat(value[:10])
+    except ValueError as exc:
+        raise ProposalServiceError("Virheellinen päivämäärä.", "validation_error") from exc
+
+
 def _parse_line_items_data(items: list | None) -> list[dict]:
     if not items:
         return []
+    if not isinstance(items, list):
+        raise ProposalServiceError("Virheelliset tarjousrivit.", "validation_error")
     parsed = []
     for idx, raw in enumerate(items):
         if not isinstance(raw, dict):
@@ -112,11 +131,11 @@ def _parse_line_items_data(items: list | None) -> list[dict]:
             continue
         parsed.append(
             {
-                "order_index": int(raw.get("order_index", idx)),
+                "order_index": int(_decimal(raw.get("order_index", idx), "järjestys")),
                 "description": desc[:500],
-                "quantity": raw.get("quantity", 1),
-                "unit_price": raw.get("unit_price", 0),
-                "discount_percent": raw.get("discount_percent", 0),
+                "quantity": _decimal(raw.get("quantity", 1), "määrä"),
+                "unit_price": _decimal(raw.get("unit_price", 0), "hinta"),
+                "discount_percent": _decimal(raw.get("discount_percent") or 0, "alennus"),
             }
         )
     return parsed
@@ -157,13 +176,13 @@ class ProposalService:
         if valid_until is None:
             valid_until = date.today() + timedelta(days=valid_days)
         elif isinstance(valid_until, str):
-            valid_until = date.fromisoformat(valid_until[:10])
+            valid_until = _parse_date(valid_until)
 
         tax_percent = data.get("tax_percent")
         if tax_percent is None:
             tax_percent = get_default_tax_percent(organization_id)
         else:
-            tax_percent = Decimal(str(tax_percent))
+            tax_percent = _decimal(tax_percent, "vero")
 
         proposal = Proposal(
             organization_id=organization_id,
@@ -174,7 +193,7 @@ class ProposalService:
             status="draft",
             valid_until=valid_until,
             currency=(data.get("currency") or "EUR")[:3],
-            discount_percent=Decimal(str(data.get("discount_percent") or 0)),
+            discount_percent=_decimal(data.get("discount_percent") or 0, "alennus"),
             tax_percent=tax_percent,
             notes=(data.get("notes") or settings.proposal_default_notes or "").strip() or None,
             lead_name_snapshot=_lead_display_name(lead),
@@ -253,7 +272,7 @@ class ProposalService:
         if "valid_until" in data:
             vu = data["valid_until"]
             if isinstance(vu, str):
-                proposal.valid_until = date.fromisoformat(vu[:10]) if vu else None
+                proposal.valid_until = _parse_date(vu) if vu else None
             elif vu is None or isinstance(vu, date):
                 proposal.valid_until = vu
         if "notes" in data:
@@ -261,12 +280,12 @@ class ProposalService:
         if "currency" in data:
             proposal.currency = (data.get("currency") or "EUR")[:3]
         if "discount_percent" in data:
-            proposal.discount_percent = Decimal(str(data.get("discount_percent") or 0))
+            proposal.discount_percent = _decimal(data.get("discount_percent") or 0, "alennus")
         if "discount_amount" in data and not data.get("discount_percent"):
-            proposal.discount_amount = money(data.get("discount_amount") or 0)
+            proposal.discount_amount = money(_decimal(data.get("discount_amount") or 0, "alennus"))
             proposal.discount_percent = Decimal("0")
         if "tax_percent" in data:
-            proposal.tax_percent = Decimal(str(data.get("tax_percent") or 0))
+            proposal.tax_percent = _decimal(data.get("tax_percent") or 0, "vero")
 
         if "line_items" in data:
             ProposalLineItem.query.filter_by(proposal_id=proposal.id).delete()
@@ -283,6 +302,8 @@ class ProposalService:
                 line.total = line_item_total(line.quantity, line.unit_price, line.discount_percent)
                 db.session.add(line)
             db.session.flush()
+            # the old lines are still loaded on the proposal
+            db.session.expire(proposal, ["line_items"])
 
         proposal.updated_at = _utc_now()
         ProposalService.calculate_totals(proposal)

@@ -9,6 +9,7 @@ from flask_login import current_user, login_required
 
 from app.calendar.forms import ScheduleMeetingForm
 from app.calendar.services import CalendarService, CalendarServiceError
+from app.core.errors import json_error
 from app.core.permissions import require_2fa, require_role
 from app.extensions import db
 from app.leads.permissions import resolve_organization_id
@@ -52,7 +53,10 @@ def register_calendar_lead_routes(leads_bp):
             data = request.get_json(silent=True) or {}
             title = (data.get("title") or "").strip()
             start_raw = data.get("start_at")
-            duration = int(data.get("duration_minutes") or 30)
+            try:
+                duration = int(data.get("duration_minutes") or 30)
+            except (TypeError, ValueError):
+                return json_error("validation_error", "Invalid duration_minutes.", 400)
             description = data.get("description")
             attendees_raw = data.get("attendees") or []
             if isinstance(attendees_raw, str):
@@ -88,9 +92,14 @@ def register_calendar_lead_routes(leads_bp):
             title = f"Tapaaminen — {lead.company or lead.display_name}"
 
         if isinstance(start_raw, str):
-            start_at = datetime.fromisoformat(start_raw.replace("Z", "+00:00"))
+            try:
+                start_at = datetime.fromisoformat(start_raw.replace("Z", "+00:00"))
+            except ValueError:
+                start_at = None
         else:
             start_at = start_raw
+        if not isinstance(start_at, datetime):
+            return json_error("validation_error", "Invalid start_at.", 400)
         if start_at.tzinfo is None:
             start_at = start_at.replace(tzinfo=timezone.utc)
         end_at = start_at + timedelta(minutes=duration)

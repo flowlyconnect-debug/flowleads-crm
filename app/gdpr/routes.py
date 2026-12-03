@@ -14,6 +14,7 @@ from flask_login import current_user, login_required
 
 from app.core.audit import log_audit
 from app.core.permissions import require_role
+from app.core.tenant import resolve_organization_id_with_fallback
 from app.extensions import db
 from app.gdpr.exports import DataExportService, DataExportServiceError
 from app.gdpr.forms import AnonymizeLeadForm, PrivacySettingsForm
@@ -90,14 +91,9 @@ def register_settings_gdpr_routes(settings_bp):
     @login_required
     @require_role("admin", "superadmin")
     def privacy_settings():
-        organization_id = current_user.organization_id
-        if current_user.is_superadmin():
-            org_param = request.args.get("organization_id") or request.form.get("organization_id")
-            if org_param:
-                try:
-                    organization_id = int(org_param)
-                except (TypeError, ValueError):
-                    pass
+        organization_id = resolve_organization_id_with_fallback()
+        if organization_id is None:
+            abort(400, description="organization_id is required for superadmin.")
 
         settings = get_privacy_settings(organization_id)
         form = PrivacySettingsForm()
@@ -135,7 +131,9 @@ def register_settings_gdpr_routes(settings_bp):
     @login_required
     @require_role("admin", "superadmin")
     def gdpr_export_info():
-        organization_id = current_user.organization_id
+        organization_id = resolve_organization_id_with_fallback()
+        if organization_id is None:
+            abort(400, description="organization_id is required for superadmin.")
         settings = get_privacy_settings(organization_id)
         return jsonify(
             {

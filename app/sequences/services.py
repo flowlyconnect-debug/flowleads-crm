@@ -322,6 +322,10 @@ class SequenceService:
     @staticmethod
     def delete_sequence(sequence_id: int, organization_id: int) -> None:
         sequence = get_sequence_for_org(sequence_id, organization_id)
+        from app.forms.models import WebForm
+
+        # enrollments and their send records go with it; email logs stay
+        WebForm.query.filter_by(auto_enroll_sequence_id=sequence.id).update({"auto_enroll_sequence_id": None})
         db.session.delete(sequence)
 
     @staticmethod
@@ -383,6 +387,7 @@ class SequenceService:
         step = EmailSequenceStep.query.filter_by(id=step_id, sequence_id=sequence.id).first()
         if not step:
             raise SequenceServiceError("Step not found.", "not_found")
+        EmailSequenceSent.query.filter_by(step_id=step.id).delete()
         db.session.delete(step)
 
     @staticmethod

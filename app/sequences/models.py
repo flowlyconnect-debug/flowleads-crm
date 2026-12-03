@@ -69,7 +69,7 @@ class EmailSequence(db.Model):
         cascade="all, delete-orphan",
     )
     enrollments: Mapped[list["EmailSequenceEnrollment"]] = relationship(
-        "EmailSequenceEnrollment", back_populates="sequence"
+        "EmailSequenceEnrollment", back_populates="sequence", cascade="all, delete-orphan"
     )
 
 
@@ -144,7 +144,7 @@ class EmailSequenceEnrollment(db.Model):
     sequence: Mapped[EmailSequence] = relationship("EmailSequence", back_populates="enrollments")
     lead: Mapped["Lead"] = relationship("Lead")  # noqa: F821
     sent_messages: Mapped[list["EmailSequenceSent"]] = relationship(
-        "EmailSequenceSent", back_populates="enrollment"
+        "EmailSequenceSent", back_populates="enrollment", cascade="all, delete-orphan"
     )
 
 

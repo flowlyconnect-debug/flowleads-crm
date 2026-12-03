@@ -10,7 +10,7 @@ from app.extensions import db
 
 from app.leads.permissions import resolve_organization_id
 
-from app.leads.services import get_lead_for_org
+from app.leads.services import LeadServiceError, get_lead_for_org
 
 from app.sequences.models import EmailSequence, TRIGGER_TYPES
 
@@ -204,6 +204,13 @@ def _step_payload_from_request(payload: dict) -> dict:
 
 
 
+def _int_id(value) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError) as exc:
+        raise SequenceServiceError("Invalid id.", "validation_error") from exc
+
+
 def _handle_error(exc: SequenceServiceError):
 
     status = 404 if exc.code == "not_found" else 400
@@ -328,7 +335,7 @@ def create_sequence():
 
         db.session.commit()
 
-    except SequenceServiceError as exc:
+    except (SequenceServiceError, LeadServiceError) as exc:
 
         db.session.rollback()
 
@@ -366,7 +373,7 @@ def get_sequence(sequence_id):
 
         sequence = get_sequence_for_org(sequence_id, organization_id)
 
-    except SequenceServiceError as exc:
+    except (SequenceServiceError, LeadServiceError) as exc:
 
         if wants_json_response():
 
@@ -522,9 +529,9 @@ def sequence_preview(sequence_id):
 
         sequence = get_sequence_for_org(sequence_id, organization_id)
 
-        lead = get_lead_for_org(int(lead_id), organization_id)
+        lead = get_lead_for_org(_int_id(lead_id), organization_id)
 
-    except SequenceServiceError as exc:
+    except (SequenceServiceError, LeadServiceError) as exc:
 
         return _handle_error(exc)
 
@@ -534,7 +541,7 @@ def sequence_preview(sequence_id):
 
     if step_id:
 
-        step = next((s for s in sequence.steps if s.id == int(step_id)), None)
+        step = next((s for s in sequence.steps if str(s.id) == str(step_id)), None)
 
         if not step:
 
@@ -596,7 +603,7 @@ def update_sequence(sequence_id):
 
         db.session.commit()
 
-    except SequenceServiceError as exc:
+    except (SequenceServiceError, LeadServiceError) as exc:
 
         db.session.rollback()
 
@@ -622,7 +629,7 @@ def delete_sequence(sequence_id):
 
         db.session.commit()
 
-    except SequenceServiceError as exc:
+    except (SequenceServiceError, LeadServiceError) as exc:
 
         db.session.rollback()
 
@@ -660,7 +667,7 @@ def add_step(sequence_id):
 
         sequence = get_sequence_for_org(sequence_id, organization_id)
 
-    except SequenceServiceError as exc:
+    except (SequenceServiceError, LeadServiceError) as exc:
 
         db.session.rollback()
 
@@ -700,7 +707,7 @@ def update_step(sequence_id, step_id):
 
         sequence = get_sequence_for_org(sequence_id, organization_id)
 
-    except SequenceServiceError as exc:
+    except (SequenceServiceError, LeadServiceError) as exc:
 
         db.session.rollback()
 
@@ -726,7 +733,7 @@ def delete_step_route(sequence_id, step_id):
 
         db.session.commit()
 
-    except SequenceServiceError as exc:
+    except (SequenceServiceError, LeadServiceError) as exc:
 
         db.session.rollback()
 
@@ -758,7 +765,7 @@ def reorder_steps(sequence_id):
 
         sequence = get_sequence_for_org(sequence_id, organization_id)
 
-    except SequenceServiceError as exc:
+    except (SequenceServiceError, LeadServiceError) as exc:
 
         db.session.rollback()
 
@@ -792,7 +799,7 @@ def enroll_lead(lead_id):
 
             lead_id,
 
-            int(sequence_id),
+            _int_id(sequence_id),
 
             enrolled_by=current_user.id,
 
@@ -802,7 +809,7 @@ def enroll_lead(lead_id):
 
         db.session.commit()
 
-    except SequenceServiceError as exc:
+    except (SequenceServiceError, LeadServiceError) as exc:
 
         db.session.rollback()
 
@@ -836,7 +843,7 @@ def unenroll_lead(lead_id):
 
         enrollment = SequenceService.unenroll(
 
-            int(enrollment_id),
+            _int_id(enrollment_id),
 
             reason,
 
@@ -846,7 +853,7 @@ def unenroll_lead(lead_id):
 
         db.session.commit()
 
-    except SequenceServiceError as exc:
+    except (SequenceServiceError, LeadServiceError) as exc:
 
         db.session.rollback()
 
@@ -870,7 +877,7 @@ def list_lead_sequences(lead_id):
 
         enrollments = SequenceService.list_lead_enrollments(lead_id, organization_id)
 
-    except SequenceServiceError as exc:
+    except (SequenceServiceError, LeadServiceError) as exc:
 
         return _handle_error(exc)
 

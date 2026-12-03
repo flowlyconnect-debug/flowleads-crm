@@ -1,0 +1,165 @@
+{
+  "name": "FlowLeads – Tuontitesti (Import Test)",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "89914091-4f7e-4e13-88ec-a14bf4dbcb19",
+      "name": "Manual Trigger"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2af1ec81-fa6e-4405-a4ad-23955be71f4e",
+              "name": "crm_base_url",
+              "value": "https://flowleads-crm-zv0a.onrender.com",
+              "type": "string"
+            },
+            {
+              "id": "e498b501-9001-40fa-95fd-811e8b0145ae",
+              "name": "n8n_secret",
+              "value": "VAIHDA_TAHAN_N8N_MASTER_SECRET",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "id": "c66d4e4c-688d-40ea-bcc7-f07a3c43a05b",
+      "name": "SET – Config",
+      "notes": "CRM-osoite ja sama arvo kuin Renderin N8N_MASTER_SECRET. Sama asetus on jokaisessa kolmessa workflowssa."
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $input.first().json;\nconst listings = [\n  {\n    \"external_id\": \"n8n-testi-1\",\n    \"taloyhtio\": \"TESTI As Oy Esimerkkikatu 1\",\n    \"osoite\": \"Esimerkkikatu 1\",\n    \"kaupunki\": \"Tampere\",\n    \"maakunta\": \"Pirkanmaa\",\n    \"remonttityyppi\": \"Putkiremontti\",\n    \"timing\": \"2027\",\n    \"description\": \"Yhtiökokous on päättänyt linjasaneerauksen hankesuunnittelusta. Toteutus arviolta 2027.\",\n    \"isannoitsija\": \"TESTI Isännöinti Esimerkki Oy\",\n    \"isannoitsija_puh\": \"040 000 0000\",\n    \"isannoitsija_email\": \"testi@example.com\",\n    \"build_year\": \"1974\",\n    \"building_type\": \"Kerrostalo\"\n  },\n  {\n    \"external_id\": \"n8n-testi-2\",\n    \"taloyhtio\": \"TESTI As Oy Mallitie 5\",\n    \"osoite\": \"Mallitie 5\",\n    \"kaupunki\": \"Espoo\",\n    \"maakunta\": \"Uusimaa\",\n    \"renovations\": [\n      {\n        \"remonttityyppi\": \"Lukkoremontti / kulunvalvonta\",\n        \"confidence\": 90,\n        \"timing\": \"2026\",\n        \"evidence\": \"Lukituksen uusiminen ja kulunvalvonta suunnitteilla 2026.\"\n      },\n      {\n        \"remonttityyppi\": \"Julkisivuremontti\",\n        \"confidence\": 70,\n        \"timing\": \"2028\",\n        \"evidence\": \"Julkisivun kuntotutkimus tehty, korjaus arviolta 2028.\"\n      }\n    ],\n    \"build_year\": \"1988\",\n    \"building_type\": \"Rivitalo\"\n  },\n  {\n    \"external_id\": \"n8n-testi-3\",\n    \"taloyhtio\": \"TESTI As Oy Koekuja 3\",\n    \"osoite\": \"Koekuja 3\",\n    \"kaupunki\": \"Turku\",\n    \"maakunta\": \"Varsinais-Suomi\",\n    \"description\": \"Taloyhtiössä on suunnitteilla katon uusiminen vuonna 2027. Ikkunat on vaihdettu 2015.\"\n  }\n];\nreturn [{ json: {\n  crm_base_url: String(cfg.crm_base_url || '').replace(/\\/$/, ''),\n  n8n_secret: cfg.n8n_secret,\n  body: { source: 'n8n-testi', listings },\n} }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "id": "5778aee9-5c40-4fad-88d3-c86b3eb11208",
+      "name": "CODE – Example Rows",
+      "notes": "Kolme keksittyä esimerkkiriviä. Muokkaa tai lisää rivejä tähän."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.crm_base_url }}/api/v1/n8n/listings/import",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-N8N-Secret",
+              "value": "={{ $json.n8n_secret }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "id": "5515b781-2b6b-429f-9137-4b20586c0458",
+      "name": "HTTP – CRM Import",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json;\nreturn [{ json: {\n  uusia_kohteita: r.created,\n  paivitettyja: r.updated,\n  heti_analysoituja: r.analysed,\n  analyzerin_jonossa: r.queued,\n  profiiliosumia: r.matches,\n  liideja_luotu: r.leads_created,\n  virheet: r.errors,\n} }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "id": "bd206342-1fa6-47cb-ba55-e4f50d233223",
+      "name": "CODE – Summary"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "SET – Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SET – Config": {
+      "main": [
+        [
+          {
+            "node": "CODE – Example Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CODE – Example Rows": {
+      "main": [
+        [
+          {
+            "node": "HTTP – CRM Import",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP – CRM Import": {
+      "main": [
+        [
+          {
+            "node": "CODE – Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "description": "Manual test: posts three example rows to /api/v1/n8n/listings/import and shows the result."
+  }
+}

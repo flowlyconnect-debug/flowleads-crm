@@ -28,9 +28,10 @@ def _visible_match_ids(organization_id: int, status: str, *, profile_id: int | N
     """One match id per listing: a listing matched by several of the
     organization's profiles is one target, and a listing that already became a
     lead through another profile is not a target at all."""
-    already_lead = db.session.query(ListingMatch.listing_id).filter(
+    excluded = db.session.query(ListingMatch.listing_id).filter(
         ListingMatch.organization_id == organization_id,
-        ListingMatch.status.in_(_LEAD_STATUSES),
+        # a listing hidden through one profile stays hidden when another finds it
+        ListingMatch.status.in_(_LEAD_STATUSES + (("dismissed",) if status == "pending" else ())),
     )
     query = (
         db.session.query(func.min(ListingMatch.id))
@@ -39,7 +40,7 @@ def _visible_match_ids(organization_id: int, status: str, *, profile_id: int | N
             ListingMatch.organization_id == organization_id,
             ListingMatch.status == status,
             Listing.is_active.is_(True),
-            ListingMatch.listing_id.notin_(already_lead),
+            ListingMatch.listing_id.notin_(excluded),
         )
         .group_by(ListingMatch.listing_id)
     )

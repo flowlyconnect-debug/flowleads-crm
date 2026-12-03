@@ -17,7 +17,8 @@ Asiakaskohtaisia ajoja ei ole. Hakuprofiilit ovat CRM:ssä suodattimia, joita n8
 | `workflows/flowleads-crawler.json` | **FlowLeads – Kohdekeruu (Crawler)** |
 | `workflows/flowleads-analyzer.json` | **FlowLeads – Kohdeanalyysi (Analyzer)** (OpenAI) |
 | `workflows/flowleads-enricher.json` | **FlowLeads – Yhteystietohaku (Enricher)** (OpenAI) |
-| `tools/build_catalogue_workflows.py` | Generoi kolme workflowta. **Älä muokkaa JSONeja käsin**, vaan muokkaa tätä ja aja uudelleen. |
+| `workflows/flowleads-import-test.json` | **FlowLeads – Tuontitesti (Import Test)**: käsin ajettava testi, joka lähettää kolme keksittyä riviä `/listings/import`-endpointiin. Ei ajastusta. |
+| `tools/build_catalogue_workflows.py` | Generoi workflowt. **Älä muokkaa JSONeja käsin**, vaan muokkaa tätä ja aja uudelleen. |
 | `tools/build_workflows.py` | Kirjasto: lataa tuotannon Lead Worker -exportin (`source/`) ja korjaa sen bugit. Oikotie- ja Finder/Asiakastieto-nodet otetaan sieltä. |
 | `source/` | Alkuperäiset tuotantoexportit (Lead Worker, Liidi Ohjaaja). |
 

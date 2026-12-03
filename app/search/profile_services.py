@@ -367,6 +367,9 @@ def delete_profile(profile: SearchProfile) -> None:
     from app.listings.models import ListingMatch
 
     ListingMatch.query.filter_by(profile_id=profile.id).delete(synchronize_session=False)
+    for job in SearchJob.query.filter_by(search_profile_id=profile.id).all():  # legacy
+        db.session.delete(job)
+    db.session.flush()
     db.session.delete(profile)
 
 

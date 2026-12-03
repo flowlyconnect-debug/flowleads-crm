@@ -185,6 +185,27 @@ def register_cli(app):
         if not yes:
             click.echo("Aja uudelleen valitsimella --yes poistaaksesi pysyvästi.")
 
+    @app.cli.command("reanalyze-listings")
+    @click.option("--type", "types", multiple=True, help="Renovation type to requeue (repeatable).")
+    @click.option("--all", "all_listings", is_flag=True, help="Requeue every analysed listing.")
+    @click.option("--yes", is_flag=True, help="Actually requeue. Without it only the count is shown.")
+    @with_appcontext
+    def reanalyze_listings_cmd(types, all_listings, yes):
+        """Send analysed listings back to the n8n Analyzer (new renovation types)."""
+        from app.listings.services import REANALYZE_DEFAULT_TYPES, ListingServiceError, requeue_analysis
+
+        try:
+            n = requeue_analysis(types=list(types) or None, all_listings=all_listings, dry_run=not yes)
+        except ListingServiceError as exc:
+            click.echo(f"Virhe: {exc}")
+            sys.exit(1)
+        scope = "kaikki analysoidut kohteet" if all_listings else ", ".join(types or REANALYZE_DEFAULT_TYPES)
+        if yes:
+            click.echo(f"{n} kohdetta palautettu analyysijonoon ({scope}).")
+        else:
+            click.echo(f"Kuiva-ajo: {n} kohdetta palautettaisiin analyysijonoon ({scope}).")
+            click.echo("Aja uudelleen valitsimella --yes.")
+
     @app.cli.command("run-scheduler")
     @with_appcontext
     def run_scheduler_cmd():

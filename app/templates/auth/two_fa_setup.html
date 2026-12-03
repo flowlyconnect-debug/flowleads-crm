@@ -11,18 +11,39 @@
     <strong>Asenna todennussovellus puhelimeesi</strong>, jos sinulla ei vielä ole sellaista. Esimerkiksi Google Authenticator, Microsoft Authenticator tai 1Password käy.
   </li>
   <li>
-    <strong>Skannaa QR-koodi sovelluksella.</strong>
-    {% if qr_code %}
-    <div class="lp-solo__qr">
-      <img src="data:image/png;base64,{{ qr_code }}" alt="QR-koodi todennussovellukselle" width="176" height="176">
+    <strong>Lisää FlowLeads-tili sovellukseen.</strong>
+
+    {# On a phone the QR code is on the same screen the camera would have to
+       read, so the tap-to-open link and the key come first there (CSS order). #}
+    <div class="lp-solo__methods">
+      {% if qr_code %}
+      <div class="lp-solo__method lp-solo__method--qr">
+        <p class="lp-solo__method-title">Skannaa QR-koodi sovelluksella</p>
+        <img src="data:image/png;base64,{{ qr_code }}" alt="QR-koodi todennussovellukselle" width="176" height="176">
+      </div>
+      {% endif %}
+
       {% if secret %}
-      <div class="lp-solo__secret">
-        Etkö voi skannata? Lisää tili sovellukseen käsin tällä avaimella:
-        <code>{{ secret }}</code>
+      <div class="lp-solo__method lp-solo__method--manual">
+        <p class="lp-solo__method-title lp-solo__only-touch">Käytätkö tätä samaa puhelinta?</p>
+        <p class="lp-solo__method-title lp-solo__only-pointer">Etkö voi skannata?</p>
+        {% if otpauth_uri %}
+        <a class="lp-btn lp-btn--secondary lp-btn--block lp-solo__only-touch" href="{{ otpauth_uri }}">Avaa todennussovelluksessa</a>
+        <p class="lp-solo__hint lp-solo__only-touch">Jos mitään ei aukea, lisää tili sovellukseen käsin valitsemalla "Anna asetusavain" ja kopioimalla avain alta.</p>
+        {% endif %}
+        <p class="lp-solo__hint lp-solo__only-pointer">Valitse sovelluksessa "Anna asetusavain" ja kirjoita nämä tiedot:</p>
+        <dl class="lp-solo__key">
+          <dt>Tili</dt>
+          <dd>{{ account_name }}</dd>
+          <dt>Avain</dt>
+          <dd><code id="totp-secret" data-secret="{{ secret }}">{{ secret_grouped or secret }}</code></dd>
+          <dt>Tyyppi</dt>
+          <dd>Aikaperusteinen</dd>
+        </dl>
+        <button type="button" class="lp-btn lp-btn--secondary lp-btn--block" id="copy-totp-secret">Kopioi avain</button>
       </div>
       {% endif %}
     </div>
-    {% endif %}
   </li>
   <li>
     <strong>Kirjoita sovelluksen näyttämä 6-numeroinen koodi</strong> alle ja vahvista.
@@ -33,9 +54,33 @@
   {{ form.hidden_tag() }}
   <div class="lp-field">
     <label for="{{ form.token.id }}" class="lp-field__label">Vahvistuskoodi</label>
-    {{ form.token(class="lp-field__input lp-field__input--code", inputmode="numeric", autocomplete="one-time-code", maxlength="8", placeholder="000000", autofocus=True) }}
+    {{ form.token(class="lp-field__input lp-field__input--code", inputmode="numeric", autocomplete="one-time-code", maxlength="8", placeholder="000000") }}
     {% if form.token.errors %}<p class="lp-field__error">Kirjoita sovelluksen näyttämä 6-numeroinen koodi.</p>{% endif %}
   </div>
   {{ form.submit(class="lp-btn lp-btn--primary lp-btn--block", value="Vahvista ja ota käyttöön") }}
 </form>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    const btn = document.getElementById("copy-totp-secret");
+    const code = document.getElementById("totp-secret");
+    if (!btn || !code) return;
+    btn.addEventListener("click", async function () {
+      const secret = code.dataset.secret;
+      try {
+        await navigator.clipboard.writeText(secret);
+        btn.textContent = "Avain kopioitu";
+      } catch (err) {
+        // clipboard blocked: select the key so it can be copied by hand
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        btn.textContent = "Kopioi valittu avain";
+      }
+    });
+  })();
+</script>
 {% endblock %}

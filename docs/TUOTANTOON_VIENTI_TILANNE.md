@@ -54,6 +54,12 @@ Käyttäjän tehtävät (vaativat tilejä ja avaimia):
 4. **Sähköposti.** `email_logs` on tyhjä eikä millään organisaatiolla ole Mailgun-domainia. Aja
    `flask send-test-email` ja testaa kutsu- ja salasananpalautusviestit.
 5. **Renderin health check** käyttöön: blueprint-synkka tai polku käsin palvelun asetuksiin.
+5b. **LVI-remonttityypit (11/2026).** Uudet tyypit: Vesikalusteiden uusiminen / korjaaminen,
+   Lämmitystaparemontti (oli Lämmitysjärjestelmän remontti, migraatio `a7c8d9e0f1b2` nimeää vanhat rivit),
+   Lämmityslaiteasennus, Lämpöjohtoverkoston vianetsintä / tasapainotus. Deployn jälkeen: tuo
+   `n8n/workflows/flowleads-analyzer.json` n8n:ään uudelleen ja aja Render Shellissä
+   `flask reanalyze-listings` (kuiva-ajo) ja `flask reanalyze-listings --yes`, jotta jo analysoidut
+   putki-, lämmitys-, huoneisto- ja muu-kohteet luokitellaan uusilla tyypeillä.
 
 Claude voi tehdä:
 

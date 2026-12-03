@@ -30,6 +30,7 @@ from app.admin.models import INVITE_DEFAULT_TTL_DAYS, CustomerInvite
 from app.core.audit import log_audit
 from app.core.security import validate_password
 from app.extensions import db
+from app.search.constants import REMONTTITYYPIT, RENAMED_REMONTTITYYPIT
 from app.search.models import SearchProfile
 from app.search.profile_services import SearchProfileServiceError, activate_profile, create_profile
 from app.users.models import Organization, User
@@ -169,6 +170,10 @@ def _issue_invite_row(
     if not search_profile_name:
         raise InviteServiceError("Hakuprofiilin nimi on pakollinen.", "invalid_profile_name")
 
+    remonttityyppi = RENAMED_REMONTTITYYPIT.get(remonttityyppi, remonttityyppi)
+    if remonttityyppi not in REMONTTITYYPIT:
+        raise InviteServiceError("Valitse kelvollinen remonttityyppi.", "invalid_remonttityyppi")
+
     now = datetime.now(timezone.utc)
     token = _generate_invite_token()
     invite = CustomerInvite(
@@ -225,7 +230,7 @@ def accept_invite(
         profile = create_profile(
             organization.id,
             name=invite.search_profile_name,
-            remonttityyppi=invite.remonttityyppi,
+            remonttityyppi=RENAMED_REMONTTITYYPIT.get(invite.remonttityyppi, invite.remonttityyppi),
             regions=regions,
             is_active=True,
             source=invite.source,

@@ -41,7 +41,14 @@ def test_two_fa_setup_is_a_standalone_finnish_page(app, client):
     assert "data:image/png;base64," in page
     with app.app_context():
         secret = User.query.filter_by(email=email).one().totp_secret
-    assert secret in page  # manual key for people who cannot scan
+    # A phone cannot scan its own screen: the key is on the page (grouped for
+    # typing, raw for the copy button) with an otpauth:// link that opens the
+    # authenticator app directly.
+    assert f'data-secret="{secret}"' in page
+    assert " ".join(secret[i : i + 4] for i in range(0, len(secret), 4)) in page
+    assert 'href="otpauth://totp/' in page and f"secret={secret}" in page
+    assert "Avaa todennussovelluksessa" in page and "Kopioi avain" in page
+    assert email in page
 
     wrong = client.post("/auth/2fa/setup", data={"token": "000000"}).get_data(as_text=True)
     _assert_standalone(wrong)

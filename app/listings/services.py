@@ -20,7 +20,13 @@ from sqlalchemy import func, or_, update
 
 from app.extensions import db
 from app.listings.models import CrawlState, Listing, ListingMatch, ListingRenovation
-from app.search.constants import ALL_FINLAND_REGION, BUILDING_TYPES, FINNISH_REGIONS, REMONTTITYYPIT
+from app.search.constants import (
+    ALL_FINLAND_REGION,
+    BUILDING_TYPES,
+    FINNISH_REGIONS,
+    REMONTTITYYPIT,
+    RENAMED_REMONTTITYYPIT,
+)
 from app.search.models import SearchProfile
 
 logger = logging.getLogger(__name__)
@@ -487,6 +493,42 @@ def _claim(status_col, claimed_col, attempts_col, *, limit: int, now: datetime, 
     return claimed
 
 
+# Types whose listings may now belong to one of the LVI types added in 11/2026
+# (vesikalusteet, lämmitystapa, lämmityslaitteet, lämpöjohtoverkosto).
+REANALYZE_DEFAULT_TYPES: tuple[str, ...] = (
+    "Putkiremontti",
+    "Lämmitystaparemontti",
+    "Huoneistoremontit",
+    "Muu remontti",
+)
+
+
+def requeue_analysis(*, types: list[str] | None = None, all_listings: bool = False, dry_run: bool = True) -> int:
+    """Send analysed, active listings back to the Analyzer queue so they are
+    classified again with the current REMONTTITYYPIT. By default only listings
+    with a renovation of REANALYZE_DEFAULT_TYPES; all_listings=True takes every
+    analysed listing. Returns the number of listings (to be) requeued."""
+    query = Listing.query.filter(Listing.is_active.is_(True), Listing.analysis_status.in_(("done", "failed")))
+    if not all_listings:
+        wanted = list(types or REANALYZE_DEFAULT_TYPES)
+        unknown = [t for t in wanted if t not in REMONTTITYYPIT]
+        if unknown:
+            raise ListingServiceError(f"unknown renovation type: {', '.join(unknown)}")
+        query = query.filter(
+            Listing.renovations.any(ListingRenovation.remonttityyppi.in_(wanted))
+        )
+    ids = [row.id for row in query.with_entities(Listing.id)]
+    if ids and not dry_run:
+        db.session.execute(
+            update(Listing)
+            .where(Listing.id.in_(ids))
+            .values(analysis_status="pending", analysis_attempts=0, analysis_claimed_at=None)
+            .execution_options(synchronize_session=False)
+        )
+        db.session.commit()
+    return len(ids)
+
+
 def claim_analysis(*, limit: int, now: datetime | None = None) -> dict:
     now = now or _now()
     limit = max(1, min(int(limit or 20), 100))
@@ -558,6 +600,7 @@ def save_analysis(listing_id: int, payload: dict, *, now: datetime | None = None
         if not isinstance(item, dict):
             continue
         rtype = _clean(item.get("remonttityyppi"))
+        rtype = RENAMED_REMONTTITYYPIT.get(rtype, rtype)
         if rtype not in REMONTTITYYPIT:
             continue
         try:
@@ -656,13 +699,20 @@ def _ensure_contact_queued(listing: Listing) -> None:
 
 def match_listing(listing: Listing, *, now: datetime | None = None) -> list[ListingMatch]:
     """Record a match for every active profile this freshly analysed listing
-    satisfies. Leads are created separately (materialize_pending_matches)."""
-    if not listing.is_active or listing.analysis_status != "done" or not listing.renovations:
+    satisfies. A waiting match the new analysis no longer supports is removed.
+    Leads are created separately (materialize_pending_matches)."""
+    if not listing.is_active or listing.analysis_status != "done":
         return []
     now = now or _now()
-    existing = {
-        m.profile_id for m in ListingMatch.query.filter_by(listing_id=listing.id).all()
-    }
+    existing = set()
+    for match in ListingMatch.query.filter_by(listing_id=listing.id).all():
+        if match.status == "pending":
+            renovation = _profile_wants(match.profile, listing, now=now)
+            if renovation is None:
+                db.session.delete(match)
+                continue
+            match.confidence = renovation.confidence
+        existing.add(match.profile_id)
     created: list[ListingMatch] = []
     for profile in _active_profiles():
         if profile.id in existing:
@@ -736,7 +786,17 @@ def rematch_profile(profile: SearchProfile, *, now: datetime | None = None) -> i
     wanted = wanted_listings(profile, now=now)
 
     for match in pending:
-        if match.listing_id not in wanted:
+        if match.listing_id in wanted:
+            continue
+        listing = match.listing
+        # A target that is already shown does not vanish only because it is older
+        # than the history window (the window limits what is added, see below).
+        still_fits = (
+            listing.is_active
+            and listing.analysis_status == "done"
+            and _profile_wants(profile, listing, now=now) is not None
+        )
+        if not still_fits:
             db.session.delete(match)
     have = {
         m.listing_id

@@ -22,7 +22,10 @@ def _settings_org_id(require_admin: bool = False) -> int:
     if current_user.is_superadmin():
         org_id = request.args.get("organization_id") or request.form.get("organization_id")
         if org_id:
-            return int(org_id)
+            try:
+                return int(org_id)
+            except ValueError:
+                abort(400, description="Invalid organization_id.")
         if require_admin and current_user.organization_id:
             return current_user.organization_id
         abort(400, description="organization_id is required for superadmin.")

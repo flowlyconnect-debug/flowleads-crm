@@ -5,13 +5,21 @@ from __future__ import annotations
 REMONTTITYYPIT: tuple[str, ...] = (
     "Lukkoremontti / kulunvalvonta",
     "Putkiremontti",
+    "Vesikalusteiden uusiminen / korjaaminen",
+    "Lämmitystaparemontti",
+    "Lämmityslaiteasennus",
+    "Lämpöjohtoverkoston vianetsintä / tasapainotus",
     "Sähkö- ja tietoliikennejärjestelmät",
-    "Lämmitysjärjestelmän remontti",
     "Julkisivuremontti",
     "Katto- ja vesikattoremontti",
     "Huoneistoremontit",
     "Muu remontti",
 )
+
+# Old type names that were renamed; still accepted on CSV/API import.
+RENAMED_REMONTTITYYPIT: dict[str, str] = {
+    "Lämmitysjärjestelmän remontti": "Lämmitystaparemontti",
+}
 
 # Talotyypit, joihin kohde luokitellaan (Oikotien kortti / AI-analyysi).
 BUILDING_TYPES: tuple[str, ...] = (

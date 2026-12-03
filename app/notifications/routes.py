@@ -102,7 +102,10 @@ def list_notifications():
     if current_user.is_superadmin():
         org_param = request.args.get("organization_id")
         if org_param:
-            org_id = int(org_param)
+            try:
+                org_id = int(org_param)
+            except (TypeError, ValueError):
+                org_id = None
     if org_id is None:
         return json_error("validation_error", "organization_id required.", 400)
     data = NotificationService.get_for_user(current_user.id, org_id)
@@ -118,7 +121,10 @@ def mark_notification_read(notification_id: int):
         if request.is_json and request.json:
             org_param = org_param or request.json.get("organization_id")
         if org_param:
-            org_id = int(org_param)
+            try:
+                org_id = int(org_param)
+            except (TypeError, ValueError):
+                org_id = None
     if org_id is None:
         return json_error("validation_error", "organization_id required.", 400)
     try:
@@ -139,7 +145,10 @@ def mark_all_notifications_read():
         if request.is_json and request.json:
             org_param = org_param or request.json.get("organization_id")
         if org_param:
-            org_id = int(org_param)
+            try:
+                org_id = int(org_param)
+            except (TypeError, ValueError):
+                org_id = None
     if org_id is None:
         return json_error("validation_error", "organization_id required.", 400)
     count = NotificationService.mark_all_read(current_user.id, org_id)

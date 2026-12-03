@@ -7,6 +7,7 @@ from flask_login import current_user, login_required
 
 from app.core.audit import log_audit
 from app.core.permissions import require_role
+from app.core.tenant import url_query_suffix
 from app.extensions import db
 from app.leads.models import PipelineStage
 from app.streams.services import LeadRoutingService
@@ -140,4 +141,4 @@ def register_stream_settings_routes(settings_bp):
     @login_required
     @require_role("admin", "superadmin")
     def streams_index():
-        return redirect(url_for("settings.lead_settings"), code=302)
+        return redirect(url_for("settings.lead_settings", **url_query_suffix()), code=302)

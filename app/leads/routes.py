@@ -512,6 +512,9 @@ def edit_lead(lead_id):
 
 @leads_bp.route("/<int:lead_id>", methods=["PUT", "POST"])
 def update_lead(lead_id):
+    # HTML forms can only POST: this route also receives the Arkistoi button.
+    if request.method == "POST" and request.form.get("_method") == "DELETE":
+        return delete_lead(lead_id)
     organization_id = resolve_organization_id()
     if request.method == "PUT" or request.is_json:
         payload = request.get_json(silent=True) or {}
@@ -588,13 +591,17 @@ def move_stage(lead_id):
     stage_id = payload.get("stage_id") or request.form.get("stage_id", type=int)
     if not stage_id:
         return json_error("validation_error", "stage_id is required.", 400)
+    try:
+        stage_id = int(stage_id)
+    except (TypeError, ValueError):
+        return json_error("validation_error", "Invalid stage_id.", 400)
 
     lost_reason = payload.get("lost_reason") or request.form.get("lost_reason")
     lost_reason_note = payload.get("lost_reason_note") or request.form.get("lost_reason_note")
     try:
         lead = LeadService.move_stage(
             lead_id,
-            int(stage_id),
+            stage_id,
             organization_id,
             current_user.id,
             lost_reason=lost_reason,
@@ -835,9 +842,13 @@ def bulk_action():
         except (json.JSONDecodeError, ValueError):
             return json_error("validation_error", "Invalid lead IDs.", 400)
     elif isinstance(lead_ids_raw, list):
-        lead_ids = [int(x) for x in lead_ids_raw]
+        lead_ids = lead_ids_raw
     else:
         lead_ids = request.form.getlist("lead_ids", type=int)
+    try:
+        lead_ids = [int(x) for x in lead_ids]
+    except (TypeError, ValueError):
+        return json_error("validation_error", "Invalid lead IDs.", 400)
 
     if action == "archive" and not can_archive_leads():
         return json_error("forbidden", "Insufficient permissions.", 403)
@@ -851,6 +862,10 @@ def bulk_action():
         )
     if action == "change_stage":
         payload["stage_id"] = request.form.get("stage_id", type=int) or (request.get_json(silent=True) or {}).get("stage_id")
+        try:
+            payload["stage_id"] = int(payload["stage_id"]) if payload["stage_id"] else None
+        except (TypeError, ValueError):
+            return json_error("validation_error", "Invalid stage_id.", 400)
 
     try:
         result = LeadService.bulk_action(action, lead_ids, organization_id, current_user.id, payload)

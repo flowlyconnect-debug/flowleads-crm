@@ -6,6 +6,7 @@ Writes into n8n/workflows/:
     flowleads-crawler.json     Oikotie -> CRM catalogue (incremental + full pass)
     flowleads-analyzer.json    one AI call per listing -> renovations by type
     flowleads-enricher.json    Finder/Asiakastieto contacts for matched listings
+    flowleads-import-test.json manual test: three example rows -> /listings/import
 
 Oikotie request nodes, the detail-page fetch and the whole Finder/Asiakastieto
 fallback chain are lifted from the production Lead Worker export
@@ -40,6 +41,7 @@ OUT_DIR = ROOT / "n8n" / "workflows"
 CRAWLER_NAME = "FlowLeads – Kohdekeruu (Crawler)"
 ANALYZER_NAME = "FlowLeads – Kohdeanalyysi (Analyzer)"
 ENRICHER_NAME = "FlowLeads – Yhteystietohaku (Enricher)"
+IMPORT_TEST_NAME = "FlowLeads – Tuontitesti (Import Test)"
 
 
 def lib_nodes() -> dict:
@@ -362,12 +364,15 @@ Säännöt tuleville remonteille:
 - ÄLÄ ota mukaan jo tehtyjä, valmistuneita tai aiemmin toteutettuja remontteja.
 - Luokittele jokainen tuleva remontti yhteen tyyppiin. Jos sopivaa tyyppiä ei ole, käytä "Muu remontti".
 - "Lukkoremontti / kulunvalvonta": lukitus, lukkojen tai avainten uusiminen, sarjoitus, sähkölukitus, iLOQ, kulunvalvonta tai kulkuoikeudet oviin ja sisäänkäynteihin. EI kameravalvontaa, murtohälytintä, paloilmoitinta eikä pelkkää ovipuhelinta.
-- "Putkiremontti": linjasaneeraus, putkiremontti, viemärien, käyttövesi- tai vesijohtoputkien uusiminen tai sukitus.
+- "Putkiremontti": linjasaneeraus, putkiremontti, viemärien, käyttövesi- tai vesijohtoputkien uusiminen tai sukitus, pystyviemärit, tonttiviemärit.
+- "Vesikalusteiden uusiminen / korjaaminen": hanojen, sekoittajien, WC-istuinten, suihkujen, altaiden, vesi- tai sulkuventtiilien tai huoneistokohtaisten vesimittareiden uusiminen tai korjaus ilman koko putkiremonttia. Jos kalusteet uusitaan osana linjasaneerausta, käytä "Putkiremontti".
 - "Sähkö- ja tietoliikennejärjestelmät": sähköverkon, sähköpääkeskuksen, nousujohtojen, antenni-, valokuitu- tai tietoliikenneverkon uusiminen.
-- "Lämmitysjärjestelmän remontti": lämmönjakohuone, maalämpö, kaukolämmön laitteet, patteriverkoston perussäätö tai uusiminen.
+- "Lämmitystaparemontti": lämmitystavan vaihto, esim. siirtyminen kaukolämmöstä, öljystä tai sähköstä maalämpöön, ilma-vesi- tai poistoilmalämpöpumppuun tai hybridiratkaisuun, lämpökaivojen poraus, maalämpöhanke.
+- "Lämmityslaiteasennus": lämmityslaitteiden uusiminen tai asennus ilman lämmitystavan vaihtoa: lämmönjakokeskus, lämmönsiirrin, kaukolämpölaitteet, lämmityskattila, kiertovesipumput, patterit, patteriventtiilit tai termostaatit, lämmönjakohuoneen laitteet.
+- "Lämpöjohtoverkoston vianetsintä / tasapainotus": patteriverkoston tai lämmitysverkoston perussäätö, linjasäätö, tasapainotus, lämpöjohtojen vuodot, vianetsintä, lämmitysverkoston korjaus tai uusiminen, epätasainen lämpö huoneistoissa.
 - "Julkisivuremontti": julkisivu, ikkunat, parvekkeet.
 - "Katto- ja vesikattoremontti": katto, vesikatto, yläpohja.
-- "Huoneistoremontit": huoneistojen kylpyhuoneet, keittiöt tai muut huoneistokohtaiset remontit.
+- "Huoneistoremontit": huoneistojen kylpyhuoneet, keittiöt tai muut huoneistokohtaiset remontit. Pelkkä vesikalusteiden vaihto on "Vesikalusteiden uusiminen / korjaaminen".
 - confidence 0–100 = kuinka varmasti teksti kertoo juuri tämän tyyppisestä TULEVASTA työstä.
 - evidence = lyhyt suora lainaus tekstistä. timing = esim. "2027", "suunnitteilla", "PTS 2026–2028" tai "".
 - Älä keksi mitään, mitä tekstissä ei lue. Jos tulevia remontteja ei ole, palauta tyhjä lista.
@@ -722,6 +727,108 @@ return [{ json: { listing_id: listing.listing_id, crm_base_url: listing.crm_base
                     description="Every 30 min: Finder/Asiakastieto isännöitsijä contacts for matched listings that have none; CRM updates the leads.")
 
 
+# ---------------------------------------------------------------------------
+# Import test (manual only): three example rows -> POST /listings/import
+# ---------------------------------------------------------------------------
+
+# Fixed external ids: running the test again updates the same three listings.
+IMPORT_TEST_ROWS = [
+    {
+        "external_id": "n8n-testi-1",
+        "taloyhtio": "TESTI As Oy Esimerkkikatu 1",
+        "osoite": "Esimerkkikatu 1",
+        "kaupunki": "Tampere",
+        "maakunta": "Pirkanmaa",
+        "remonttityyppi": "Putkiremontti",
+        "timing": "2027",
+        "description": "Yhtiökokous on päättänyt linjasaneerauksen hankesuunnittelusta. Toteutus arviolta 2027.",
+        "isannoitsija": "TESTI Isännöinti Esimerkki Oy",
+        "isannoitsija_puh": "040 000 0000",
+        "isannoitsija_email": "testi@example.com",
+        "build_year": "1974",
+        "building_type": "Kerrostalo",
+    },
+    {
+        "external_id": "n8n-testi-2",
+        "taloyhtio": "TESTI As Oy Mallitie 5",
+        "osoite": "Mallitie 5",
+        "kaupunki": "Espoo",
+        "maakunta": "Uusimaa",
+        "renovations": [
+            {"remonttityyppi": "Lukkoremontti / kulunvalvonta", "confidence": 90, "timing": "2026",
+             "evidence": "Lukituksen uusiminen ja kulunvalvonta suunnitteilla 2026."},
+            {"remonttityyppi": "Julkisivuremontti", "confidence": 70, "timing": "2028",
+             "evidence": "Julkisivun kuntotutkimus tehty, korjaus arviolta 2028."},
+        ],
+        "build_year": "1988",
+        "building_type": "Rivitalo",
+    },
+    {
+        # no renovation type: waits for the Analyzer (analysis_status = pending)
+        "external_id": "n8n-testi-3",
+        "taloyhtio": "TESTI As Oy Koekuja 3",
+        "osoite": "Koekuja 3",
+        "kaupunki": "Turku",
+        "maakunta": "Varsinais-Suomi",
+        "description": "Taloyhtiössä on suunnitteilla katon uusiminen vuonna 2027. Ikkunat on vaihdettu 2015.",
+    },
+]
+
+
+def build_import_test():
+    nodes, c = [], {}
+    nodes += [
+        node("Manual Trigger", "n8n-nodes-base.manualTrigger", {}, [0, 0], 1),
+        config_node([220, 0]),
+        code(
+            "CODE – Example Rows",
+            """
+const cfg = $input.first().json;
+const listings = %s;
+return [{ json: {
+  crm_base_url: String(cfg.crm_base_url || '').replace(/\\/$/, ''),
+  n8n_secret: cfg.n8n_secret,
+  body: { source: 'n8n-testi', listings },
+} }];
+"""
+            % json.dumps(IMPORT_TEST_ROWS, ensure_ascii=False, indent=2),
+            [440, 0],
+            notes="Kolme keksittyä esimerkkiriviä. Muokkaa tai lisää rivejä tähän.",
+        ),
+        crm_post(
+            "HTTP – CRM Import",
+            "/api/v1/n8n/listings/import",
+            "={{ JSON.stringify($json.body) }}",
+            [660, 0],
+        ),
+        code(
+            "CODE – Summary",
+            """
+const r = $input.first().json;
+return [{ json: {
+  uusia_kohteita: r.created,
+  paivitettyja: r.updated,
+  heti_analysoituja: r.analysed,
+  analyzerin_jonossa: r.queued,
+  profiiliosumia: r.matches,
+  liideja_luotu: r.leads_created,
+  virheet: r.errors,
+} }];
+""",
+            [880, 0],
+        ),
+    ]
+    for a, b in (
+        ("Manual Trigger", "SET – Config"),
+        ("SET – Config", "CODE – Example Rows"),
+        ("CODE – Example Rows", "HTTP – CRM Import"),
+        ("HTTP – CRM Import", "CODE – Summary"),
+    ):
+        connect(c, a, b)
+    return workflow(IMPORT_TEST_NAME, nodes, c,
+                    description="Manual test: posts three example rows to /api/v1/n8n/listings/import and shows the result.")
+
+
 def _check(wf):
     names = [n["name"] for n in wf["nodes"]]
     assert len(names) == len(set(names)), "duplicate node names"
@@ -739,6 +846,7 @@ def main():
         "flowleads-crawler.json": build_crawler(lib),
         "flowleads-analyzer.json": build_analyzer(lib),
         "flowleads-enricher.json": build_enricher(lib),
+        "flowleads-import-test.json": build_import_test(),
     }
     for filename, wf in outputs.items():
         _check(wf)

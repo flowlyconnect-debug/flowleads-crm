@@ -19,7 +19,10 @@ def can_archive_leads() -> bool:
 def validate_assignment(assigned_to: int | None) -> int | None:
     if assigned_to is None or assigned_to == "":
         return None
-    assigned_to = int(assigned_to)
+    try:
+        assigned_to = int(assigned_to)
+    except (TypeError, ValueError):
+        abort(400, description="Invalid assigned_to.")
     if not can_assign_to_others():
         if assigned_to != current_user.id:
             abort(403)

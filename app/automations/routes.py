@@ -47,12 +47,18 @@ def _parse_actions_from_form(form) -> list[dict]:
         actions = json.loads(raw)
     except json.JSONDecodeError:
         actions = []
+    if not isinstance(actions, list):
+        actions = []
     result = []
     for item in actions:
+        if not isinstance(item, dict):
+            continue
         action_type = item.get("action_type")
         if action_type not in ACTION_TYPES:
             continue
         config = item.get("action_config") or {}
+        if not isinstance(config, dict):
+            config = {}
         if action_type == "send_webhook" and item.get("secret_headers"):
             config["secret_headers"] = item["secret_headers"]
         result.append({"action_type": action_type, "action_config": config})
@@ -60,6 +66,13 @@ def _parse_actions_from_form(form) -> list[dict]:
 
 
 def _parse_trigger_config(trigger_type: str, form) -> dict:
+    try:
+        return _read_trigger_config(trigger_type, form)
+    except ValueError as exc:
+        raise AutomationServiceError("Tarkista ehtojen numerot.", "validation_error") from exc
+
+
+def _read_trigger_config(trigger_type: str, form) -> dict:
     config: dict = {}
     if trigger_type == "lead_stage_changed":
         if form.get("to_stage_id"):

@@ -286,8 +286,20 @@ def two_fa_setup():
             db.session.rollback()
             flash(exc.message, "danger")
 
+    from app.auth.services import get_totp_uri
+
+    secret = current_user.totp_secret
     return render_template(
-        "auth/two_fa_setup.html", form=form, qr_code=qr_b64, secret=current_user.totp_secret
+        "auth/two_fa_setup.html",
+        form=form,
+        qr_code=qr_b64,
+        secret=secret,
+        # shown in groups of four so it can be typed on another device
+        secret_grouped=" ".join(secret[i : i + 4] for i in range(0, len(secret), 4)) if secret else None,
+        # otpauth:// link: opens the authenticator app when the user is
+        # setting 2FA up on the phone itself and cannot scan its own screen
+        otpauth_uri=get_totp_uri(current_user, secret) if secret else None,
+        account_name=current_user.email,
     )
 
 

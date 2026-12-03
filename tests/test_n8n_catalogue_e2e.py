@@ -233,3 +233,40 @@ def test_analyzer_analyses_imported_text_without_fetching_a_page(live_crm, tmp_p
         assert [r.remonttityyppi for r in listing.renovations] == ["Lukkoremontti / kulunvalvonta"]
         lead = Lead.query.filter_by(organization_id=org_id).one()
         assert lead.source == "import"
+
+
+def test_import_test_workflow_posts_example_rows(live_crm, tmp_path):
+    """The manual import-test workflow: typed rows become leads at once, the
+    text-only row waits for the Analyzer, and a second run creates nothing new."""
+    app, base = live_crm
+    from app.extensions import db
+    from app.leads.models import Lead
+    from app.listings.models import Listing
+    from app.search.models import SearchProfile
+    from app.users.services import create_organization
+
+    with app.app_context():
+        org = create_organization("Import Test Org", "import-test-org")
+        db.session.flush()
+        db.session.add(
+            SearchProfile(organization_id=org.id, name="Putket", remonttityyppi="Putkiremontti",
+                          regions=["Pirkanmaa"], source="oikotie", is_active=True, needs_rematch=False,
+                          daily_lead_limit=0)
+        )
+        db.session.commit()
+        org_id = org.id
+
+    run = _run("flowleads-import-test.json", base, tmp_path)
+    assert run["runs"]["HTTP – CRM Import"] == 1
+    with app.app_context():
+        assert Listing.query.count() == 3
+        assert {l.source for l in Listing.query.all()} == {"n8n-testi"}
+        assert Listing.query.filter_by(analysis_status="done").count() == 2
+        assert Listing.query.filter_by(external_id="n8n-testi-3").one().analysis_status == "pending"
+        lead = Lead.query.filter_by(organization_id=org_id).one()
+        assert lead.source == "import"
+
+    _run("flowleads-import-test.json", base, tmp_path)
+    with app.app_context():
+        assert Listing.query.count() == 3
+        assert Lead.query.filter_by(organization_id=org_id).count() == 1
