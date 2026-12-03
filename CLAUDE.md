@@ -147,12 +147,12 @@ Full design: `docs/ARKKITEHTUURI_KOHDEKATALOGI.md`. In short:
   `n8n/tools/build_workflows.py::build_worker()` (with its bug fixes).
 - Renovation types: `app/search/constants.py::REMONTTITYYPIT` is the single source of truth (the
   Analyzer receives them from `/analysis/claim`). A type name must not contain `,` `;` or `|` (the import splits
-  type cells on them). "Ilmanvaihdon puhdistus ja säätö" (cleaning, measuring, adjusting and renewing the units), "Yläpohjan lisäeristys" and the
+  type cells on them). "Ilmanvaihdon puhdistus ja säätö" (cleaning, measuring, adjusting and renewing the units), "Yläpohjan lisäeristys", "Yleisten tilojen remontti" (common areas, 3.12.2026; "Huoneistoremontit" too) and the
   LVI types (Vesikalusteiden uusiminen / korjaaminen, Lämmitystaparemontti, Lämmityslaiteasennus, Lämpöjohtoverkoston
   vianetsintä / tasapainotus; "Lämmitysjärjestelmän remontti" was renamed Lämmitystaparemontti, old name still accepted
   via `RENAMED_REMONTTITYYPIT`) are also read from the
   listing's own text (`app/listings/text_types.py`: on `save_analysis` and, for older listings,
-  `backfill_text_types()` in the `listing_matching` job; tests `tests/test_text_types.py`). A new type needs a
+  `backfill_text_types()` in the `listing_matching` job; tests `tests/test_text_types.py`, `tests/test_common_area_types.py`). A new type needs a
   mark in `app/listings/pts.py` and words in `nl_search.py`. Regions: `FINNISH_REGIONS` (18 maakuntaa) and
   `app/listings/services.py::REGION_SLUGS`.
 

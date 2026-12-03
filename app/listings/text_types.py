@@ -28,6 +28,11 @@ WATER_FIXTURES = "Vesikalusteiden uusiminen / korjaaminen"
 HEATING_METHOD = "Lämmitystaparemontti"
 HEATING_DEVICES = "Lämmityslaiteasennus"
 HEATING_NETWORK = "Lämpöjohtoverkoston vianetsintä / tasapainotus"
+# 3.12.2026: common areas got their own type (earlier "Muu remontti"), and
+# apartment work is also read from the text so a profile of "huoneistot +
+# yleiset tilat + muut" sees all of it
+COMMON_AREAS = "Yleisten tilojen remontti"
+APARTMENTS = "Huoneistoremontit"
 TEXT_TYPE_CONFIDENCE = 75
 
 # type -> alternatives; a type is found when every pattern of one alternative
@@ -80,6 +85,28 @@ _PATTERNS: dict[str, tuple[tuple[re.Pattern, ...], ...]] = {
         ),
     ),
 }
+_WORK = r"remont|uusi|uusinta|kunnost|maalau|maalat|peruskorja|saneera|korjau|korjaami|korjat|pinnoit|laatoit|modernis"
+_COMMON_PLACES = (
+    r"yleiset tilat|yleisten tilojen|yleistil|yhteiset tilat|yhteisten tilojen|yhteistil"
+    r"|porrashuone|porraskaytav|rappukaytav|porrask|saunaosast|talosauna|yhteissauna|taloyhtion sauna"
+    r"|pesutup|pyykkitup|kuivaushuone|kuivatushuone|kerhohuone|vaestonsuoj|kellaritil|kellarikaytav"
+    r"|ulkoiluvalinevarast|irtaimistovarast|uima-allas"
+)
+_PATTERNS[COMMON_AREAS] = ((re.compile(_COMMON_PLACES), re.compile(_WORK)),)
+_PATTERNS[APARTMENTS] = (
+    (re.compile(r"huoneistoremont|kylpyhuoneremont|keittioremont|pintaremont"),),
+    (
+        re.compile(r"huoneisto|asuntoje|asunnoissa|asuntojen"),
+        re.compile(r"kylpyhuone|keittio|markatil|pesuhuone|lattiapin|seinapin|pintoje|kaapisto"),
+        re.compile(_WORK),
+    ),
+)
+# a clause that names one of these is another type's work ("linjasaneerauksen
+# yhteydessä kylpyhuoneet uusitaan", "uima-allashuoneen ilmanvaihdon parannus")
+_EXCLUDE: dict[str, re.Pattern] = {
+    COMMON_AREAS: re.compile(r"ilmanvaih|\biv-|lukitu|lukko|lukkoj|kulunvalv|ovipuhel|ikkun|parvek"),
+    APARTMENTS: re.compile(r"putk|linjasaneer|viemar|vesikalust|hano|hanat|sekoittaj|" + _COMMON_PLACES),
+}
 # SQL prefilter for the backfill (ILIKE, so accents as written)
 _SQL_HINTS: dict[str, tuple[str, ...]] = {
     VENTILATION: ("%ilmanvaih%", "%IV-%", "%ilmamäär%", "%poistoilma%"),
@@ -88,6 +115,12 @@ _SQL_HINTS: dict[str, tuple[str, ...]] = {
     HEATING_METHOD: ("%maalämp%", "%lämpökaiv%", "%lämmitystap%", "%lämmitysmuod%", "%lämpöpump%", "%kaukolämpö%"),
     HEATING_DEVICES: ("%lämmönjako%", "%lämmönsiirr%", "%lämmönvaihdin%", "%lämmityskattil%", "%lämmityslait%", "%kiertovesipump%", "%termostaat%", "%patteri%"),
     HEATING_NETWORK: ("%perussää%", "%linjasää%", "%tasapainot%", "%lämpöjohto%", "%lämmitysverk%", "%lämmitysputk%", "%vianets%"),
+    COMMON_AREAS: (
+        "%yleiset tilat%", "%yleisten tilojen%", "%yleistil%", "%yhteiset tilat%", "%yhteisten tilojen%", "%yhteistil%",
+        "%porrashuo%", "%porrask%", "%rappuk%", "%sauna%", "%pesutup%", "%pyykkitup%", "%kuivaushuo%",
+        "%kuivatushuo%", "%kerhohuo%", "%väestönsuoj%", "%kellari%", "%varast%", "%uima-allas%",
+    ),
+    APARTMENTS: ("%huoneisto%", "%asunto%", "%asunnoissa%", "%kylpyhuoneremont%", "%keittiöremont%", "%pintaremont%"),
 }
 _YEARS_RE = re.compile(r"(?<!\d)(20\d{2})(?:\s*[-–]\s*(20\d{2}))?(?!\d)")
 _SENTENCE_RE = re.compile(r"(?<=[.!?])\s+|\s*[|\n]\s*")
@@ -119,6 +152,9 @@ def find_text_types(text: str | None) -> dict[str, dict]:
             folded = _fold(clause)
             for rtype, alternatives in _PATTERNS.items():
                 if rtype in found or not any(all(p.search(folded) for p in alt) for alt in alternatives):
+                    continue
+                exclude = _EXCLUDE.get(rtype)
+                if exclude is not None and exclude.search(folded):
                     continue
                 found[rtype] = {
                     "timing": _timing(clause) or _timing(sentence),

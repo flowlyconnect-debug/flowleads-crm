@@ -514,6 +514,19 @@ asiakkaan menettämän määrän; audit-lokin rivi `targets_restored_2026_12_03`
 **Löydös:** sovelluksen yöllinen varmuuskopio epäonnistuu joka yö (`backup_failed: BACKUP_S3_BUCKET is not configured`
 audit-lokissa), vaikka ajastimen loki sanoo "executed successfully". Ks. Seuraavaksi kohta 1.
 
+## Tehty 3.12.2026 (2): urakat "huoneistot, yleiset tilat ja muut"
+
+- Uusi urakkatyyppi **"Yleisten tilojen remontti"** (porrashuoneet, saunaosasto, pesu- ja pyykkitupa,
+  kuivaus- ja kerhohuone, väestönsuoja, kellari- ja varastotilat). Aiemmin nämä menivät "Muu remontti" -tyyppiin.
+- Yleiset tilat ja **"Huoneistoremontit"** (kylpyhuone-, keittiö- ja pintaremontit) luetaan myös kohteen omasta
+  tekstistä (`app/listings/text_types.py`); linjasaneerauksen kylpyhuoneet, hanat, ikkunat, lukitus ja ilmanvaihto
+  eivät mene niihin. Ajastin lisää tyypit vanhoihin kohteisiin käynnistyksen jälkeen (lisää vain, ei poista).
+  Vanha "Muu remontti" -rivi jää paikalleen, joten "muut"-profiili näkee kohteen yhä.
+- Analyzer-kehote tarkennettu (huoneisto / yleiset tilat / muu, esim. hissit ja pihat = Muu). Uusi tyyppi tulee
+  Analyzerille CRM:stä heti; tarkennettu kehote vaatii `n8n/workflows/flowleads-analyzer.json`:n uudelleentuonnin.
+- Asiakkaan profiiliin valitaan Huoneistoremontit + Yleisten tilojen remontti + Muu remontti
+  (`/admin/customers` → Muokkaa tai asiakkaan Asetukset → Urakat). Testit: `tests/test_common_area_types.py`.
+
 ## Seuraavaksi
 
 Käyttäjän tehtävät (vaativat tilejä ja avaimia):
