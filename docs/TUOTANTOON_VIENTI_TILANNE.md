@@ -502,11 +502,14 @@ Jätetty pois: `claude/epic-newton-n1znbe` (hakuprofiili vain superadminille; om
 prospektointityökalu ja käyttöohjeet (eivät ole sovelluskoodia). Alkuperäinen PR #42 on yhä auki; sen voi sulkea.
 
 **Ensimmäinen ajastinkierros #46:n jälkeen (16:07–16:08, 85 s, ei virheitä):** 1998 ilmoitusta taloyhtiöiksi (1995
-taloyhtiötä), 3526 ennustetta, vaiheet 2071 remontille. **Se poisti 140 odottavaa kohdetta** (asiakkaittain 1–42):
-tekstityyppien taustapäivitys täsmäsi ilmoituksia uudelleen, ja #42:n uusi sääntö (remontin vuosi yli vuoden takana
-= todennäköisesti tehty, tai taloyhtiön ennuste pudotti urakan) poisti ne. Liidit, profiilit ja tallennetut haut
-eivät muuttuneet. Korjaus: sääntö on asetuksen `PAST_RENOVATIONS_EXCLUDED` takana, oletuksena pois (täsmäys kuten ennen
-#42:ta). Poistuneet 140 eivät palaa itsestään; päätös palautuksesta on omistajan (palautus näyttäisi ne "uusina").
+taloyhtiötä), 3526 ennustetta, vaiheet 2071 remontille. **Ensimmäiset kaksi kierrosta poistivat 390 odottavaa kohdetta**
+(asiakkaittain 26–74): tekstityyppien taustapäivitys ja taloyhtiöennusteen uudelleentäsmäys (`forecast._rematch`)
+täsmäsivät ilmoituksia uudelleen, ja #42:n uusi sääntö (remontin vuosi yli vuoden takana = todennäköisesti tehty, tai
+taloyhtiön ennuste pudotti urakan) poisti ne. Liidit, profiilit ja tallennetut haut eivät muuttuneet.
+Korjaus (#47): sääntö on asetuksen `PAST_RENOVATIONS_EXCLUDED` takana, oletuksena pois (täsmäys kuten ennen #42:ta);
+16:27 kierros ei enää poistanut mitään. Palautus (omistajan päätös, `app/listings/restore.py`): ajastin palauttaa
+käynnistyessään kerran poistuneet kohteet hiljaisesti (päivätty vanhoiksi, ei "uusia kohteita" -viestejä), enintään
+asiakkaan menettämän määrän; audit-lokin rivi `targets_restored_2026_12_03` kertoo tuloksen.
 
 **Löydös:** sovelluksen yöllinen varmuuskopio epäonnistuu joka yö (`backup_failed: BACKUP_S3_BUCKET is not configured`
 audit-lokissa), vaikka ajastimen loki sanoo "executed successfully". Ks. Seuraavaksi kohta 1.

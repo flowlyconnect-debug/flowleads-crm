@@ -5,7 +5,7 @@ after the 18.11. release removed 140 targets that way)."""
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -62,3 +62,47 @@ def test_the_production_default_is_off():
     from app.config import Config
 
     assert Config.PAST_RENOVATIONS_EXCLUDED is False
+
+
+def test_restore_puts_the_removed_target_back_once_and_not_as_new(app, monkeypatch):
+    from app.listings import restore
+    from app.listings.target_services import count_new_targets
+
+    with app.app_context():
+        listing, match_id = _setup()
+        org_id = db.session.get(ListingMatch, match_id).organization_id
+        app.config["PAST_RENOVATIONS_EXCLUDED"] = True
+        svc.match_listing(listing, now=NOW)  # what production did on 3.12.
+        db.session.commit()
+        assert db.session.get(ListingMatch, match_id) is None
+        app.config["PAST_RENOVATIONS_EXCLUDED"] = False
+        try:
+            monkeypatch.setattr(restore, "EXPECTED_REMOVED", {org_id: 1})
+            assert restore.restore_removed_targets(dry_run=True, now=NOW)["restored"] == {org_id: 1}
+            assert ListingMatch.query.filter_by(organization_id=org_id).count() == 0
+            assert restore.restore_removed_targets(now=NOW)["restored"] == {org_id: 1}
+            back = ListingMatch.query.filter_by(organization_id=org_id).one()
+            assert back.status == "pending" and back.listing_id == listing.id
+            assert count_new_targets(org_id, NOW - timedelta(days=1)) == 0
+            # once only
+            assert restore.restore_removed_targets(now=NOW) == {"restored": {}, "skipped": {}}
+            assert ListingMatch.query.filter_by(organization_id=org_id).count() == 1
+        finally:
+            app.config["PAST_RENOVATIONS_EXCLUDED"] = True
+
+
+def test_restore_adds_nothing_when_more_qualify_than_were_removed(app, monkeypatch):
+    from app.listings import restore
+
+    with app.app_context():
+        listing, match_id = _setup()
+        org_id = db.session.get(ListingMatch, match_id).organization_id
+        db.session.delete(db.session.get(ListingMatch, match_id))
+        db.session.commit()
+        app.config["PAST_RENOVATIONS_EXCLUDED"] = False
+        try:
+            monkeypatch.setattr(restore, "EXPECTED_REMOVED", {})
+            assert restore.restore_removed_targets(now=NOW) == {"restored": {}, "skipped": {org_id: 1}}
+            assert ListingMatch.query.filter_by(organization_id=org_id).count() == 0
+        finally:
+            app.config["PAST_RENOVATIONS_EXCLUDED"] = True

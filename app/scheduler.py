@@ -303,6 +303,13 @@ def register_scheduler_jobs(scheduler: BlockingScheduler, app) -> None:
 
                     clean_old_evidence()  # the analyser's own reminders out of older evidence
                     text_types_state["done"] = True
+                    try:
+                        from app.listings.restore import restore_removed_targets
+
+                        restore_removed_targets()  # once: targets the 3.12. strict rule removed
+                    except Exception:
+                        db.session.rollback()
+                        logger.exception("Restoring removed targets failed")
                 from app.listings.stages import backfill_stages
 
                 backfill_stages()  # the stage stored on renovations saved before the column
