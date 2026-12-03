@@ -18,7 +18,7 @@
         0,
         0
       ],
-      "id": "4dcc13cd-db46-4341-95c7-b39cec1142cb",
+      "id": "1ddad69e-4cbb-4a7d-acbf-7e26ade40d38",
       "name": "Every 10 minutes"
     },
     {
@@ -29,7 +29,7 @@
         0,
         200
       ],
-      "id": "7304f314-d57b-4cab-9625-3547a4640f84",
+      "id": "e02728ca-d2fc-485d-af3e-d40d213daa0c",
       "name": "Manual Trigger"
     },
     {
@@ -37,13 +37,13 @@
         "assignments": {
           "assignments": [
             {
-              "id": "efb13400-21a8-46f1-ac3a-4ef4f4d0370e",
+              "id": "e84274c1-eaa2-46a7-aade-5014c348fb8f",
               "name": "crm_base_url",
               "value": "https://flowleads.flowly.fi",
               "type": "string"
             },
             {
-              "id": "3b11d6c1-5343-45b8-bb47-61b6bd253189",
+              "id": "26fc8251-c5f9-41e8-a9e4-8a6f97736c51",
               "name": "n8n_secret",
               "value": "VAIHDA_TAHAN_N8N_MASTER_SECRET",
               "type": "string"
@@ -58,7 +58,7 @@
         220,
         100
       ],
-      "id": "a4d5487c-b835-4843-ace1-8c1d98826d04",
+      "id": "16cccd94-9e62-415d-bae3-69d5d1fd71fc",
       "name": "SET – Config",
       "notes": "CRM-osoite ja sama arvo kuin Renderin N8N_MASTER_SECRET. Sama asetus on jokaisessa kolmessa workflowssa."
     },
@@ -72,7 +72,7 @@
         440,
         100
       ],
-      "id": "ec307976-9a10-4493-a800-5ab10c193b9e",
+      "id": "bbd967ed-b0ae-436c-90e2-b840828ce426",
       "name": "CODE – Start"
     },
     {
@@ -103,7 +103,7 @@
         660,
         100
       ],
-      "id": "f74cf931-256d-4263-8344-1a3235877243",
+      "id": "02974640-0a94-46b9-a9d9-3639a87e0dfe",
       "name": "HTTP – Claim Listings",
       "retryOnFail": true,
       "maxTries": 3,
@@ -119,7 +119,7 @@
         880,
         100
       ],
-      "id": "748958b6-1ca0-4777-8a59-6eb2e1f69b53",
+      "id": "0ac373c9-8208-4026-be47-dcaf8deeaed3",
       "name": "CODE – Split Listings"
     },
     {
@@ -134,7 +134,7 @@
         1100,
         100
       ],
-      "id": "bee89f18-36a1-4245-84d5-dc584b8eb2b7",
+      "id": "fb50655c-569e-452f-abd1-30eacf3f86dc",
       "name": "LOOP – Listings"
     },
     {
@@ -148,9 +148,9 @@
         1320,
         260
       ],
-      "id": "13e13a68-f461-4d4f-94dc-43114d84bebc",
+      "id": "c76b6615-444f-4640-bc53-fc64271196dd",
       "name": "WAIT – Rate Limit",
-      "webhookId": "232b3e14-72ef-4e7c-bbe1-e6ab4d0ee23c"
+      "webhookId": "c2afc61a-643c-4c40-81bc-259939f27d3d"
     },
     {
       "parameters": {
@@ -163,7 +163,7 @@
           },
           "conditions": [
             {
-              "id": "77cae457-01e7-47a0-a398-62ec6ac5849d",
+              "id": "5c3bef2d-2149-46d7-a541-f99686302923",
               "leftValue": "={{ $json.fetch_detail !== false }}",
               "rightValue": "",
               "operator": {
@@ -184,7 +184,7 @@
         1430,
         260
       ],
-      "id": "9c072f59-4024-4833-aa42-222c6d706b16",
+      "id": "3481b931-6b51-4e8a-97b7-eb9c51245031",
       "name": "IF – Fetch Detail Page"
     },
     {
@@ -237,13 +237,13 @@
         1540,
         260
       ],
-      "id": "bd9632bf-a371-4f33-8729-f677e1259d68",
+      "id": "83538825-a598-426e-879b-04631777d241",
       "name": "HTTP – Fetch Listing Detail Page",
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "const listing = $('LOOP – Listings').first().json;\nconst useOwnText = listing.fetch_detail === false;\nconst h = useOwnText ? {} : ($input.first()?.json || {});\nconst status = Number(h.statusCode || 0);\nconst html = String(h.pageHtml ?? h.body ?? h.data ?? '').slice(0, 200000);\n\nlet text = html\n  .replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')\n  .replace(/<style[\\s\\S]*?<\\/style>/gi, ' ')\n  .replace(/<noscript[\\s\\S]*?<\\/noscript>/gi, ' ')\n  .replace(/<svg[\\s\\S]*?<\\/svg>/gi, ' ')\n  .replace(/<img[^>]*>/gi, ' ')\n  .replace(/<[^>]+>/g, ' ')\n  .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&quot;/gi, '\"').replace(/&#39;/gi, \"'\")\n  .replace(/\\s+/g, ' ')\n  .trim();\nfor (const marker of ['Taloyhtiö', 'Tulevat remontit', 'Asunnon lisätiedot', 'Perustiedot', 'Kohdenumero', 'Rakennuksen tiedot', 'Asunnon kuvaus']) {\n  const idx = text.indexOf(marker);\n  if (idx >= 0) { text = text.slice(idx); break; }\n}\ntext = text.slice(0, 12000);\nif (useOwnText) text = String(listing.description || '').replace(/\\s+/g, ' ').trim().slice(0, 12000);\n\nconst ok = useOwnText\n  ? text.length >= 30\n  : !h.error && (status === 0 || (status >= 200 && status < 300)) && text.length > 200;\nconst PROMPT = \"Olet kiinteistöalan analyytikko. Saat suomalaisen myytävän asunnon ilmoituksen tekstin.\\nTehtäväsi on poimia taloyhtiön tiedot ja kohteen TULEVAT remontit.\\n\\nRemonttityypit (käytä TÄSMÄLLEEN näitä nimiä):\\n__TYPES__\\n\\nSäännöt tuleville remonteille:\\n- Ota mukaan vain tuleva, suunniteltu, päätetty, budjetoitu, ehdotettu, kuntoarviossa tai PTS:ssä mainittu tai muuten vielä tekemätön työ.\\n- ÄLÄ ota mukaan jo tehtyjä, valmistuneita tai aiemmin toteutettuja remontteja.\\n- Luokittele jokainen tuleva remontti yhteen tyyppiin. Jos sopivaa tyyppiä ei ole, käytä \\\"Muu remontti\\\".\\n- \\\"Lukkoremontti / kulunvalvonta\\\": lukitus, lukkojen tai avainten uusiminen, sarjoitus, sähkölukitus, iLOQ, kulunvalvonta tai kulkuoikeudet oviin ja sisäänkäynteihin. EI kameravalvontaa, murtohälytintä, paloilmoitinta eikä pelkkää ovipuhelinta.\\n- \\\"Putkiremontti\\\": linjasaneeraus, putkiremontti, viemärien, käyttövesi- tai vesijohtoputkien uusiminen tai sukitus, pystyviemärit, tonttiviemärit.\\n- \\\"Vesikalusteiden uusiminen / korjaaminen\\\": hanojen, sekoittajien, WC-istuinten, suihkujen, altaiden, vesi- tai sulkuventtiilien tai huoneistokohtaisten vesimittareiden uusiminen tai korjaus ilman koko putkiremonttia. Jos kalusteet uusitaan osana linjasaneerausta, käytä \\\"Putkiremontti\\\".\\n- \\\"Sähkö- ja tietoliikennejärjestelmät\\\": sähköverkon, sähköpääkeskuksen, nousujohtojen, antenni-, valokuitu- tai tietoliikenneverkon uusiminen.\\n- \\\"Lämmitystaparemontti\\\": lämmitystavan vaihto, esim. siirtyminen kaukolämmöstä, öljystä tai sähköstä maalämpöön, ilma-vesi- tai poistoilmalämpöpumppuun tai hybridiratkaisuun, lämpökaivojen poraus, maalämpöhanke.\\n- \\\"Lämmityslaiteasennus\\\": lämmityslaitteiden uusiminen tai asennus ilman lämmitystavan vaihtoa: lämmönjakokeskus, lämmönsiirrin, kaukolämpölaitteet, lämmityskattila, kiertovesipumput, patterit, patteriventtiilit tai termostaatit, lämmönjakohuoneen laitteet.\\n- \\\"Lämpöjohtoverkoston vianetsintä / tasapainotus\\\": patteriverkoston tai lämmitysverkoston perussäätö, linjasäätö, tasapainotus, lämpöjohtojen vuodot, vianetsintä, lämmitysverkoston korjaus tai uusiminen, epätasainen lämpö huoneistoissa.\\n- \\\"Julkisivuremontti\\\": julkisivu, ikkunat, parvekkeet.\\n- \\\"Katto- ja vesikattoremontti\\\": katto, vesikatto, yläpohja (ei pelkkä yläpohjan lisäeristys).\\n- \\\"Ilmanvaihdon puhdistus ja säätö\\\": ilmanvaihtokanavien tai IV-hormien puhdistus tai nuohous, ilmamäärien mittaus, ilmanvaihdon säätö tai tasapainotus sekä ilmanvaihtokoneiden tai -järjestelmän uusiminen tai peruskorjaus.\\n- \\\"Yläpohjan lisäeristys\\\": yläpohjan tai ullakon lisäeristys.\\n- \\\"Huoneistoremontit\\\": huoneistojen kylpyhuoneet, keittiöt tai muut huoneistokohtaiset remontit. Pelkkä vesikalusteiden vaihto on \\\"Vesikalusteiden uusiminen / korjaaminen\\\".\\n- confidence 0–100 = kuinka varmasti teksti kertoo juuri tämän tyyppisestä TULEVASTA työstä.\\n- evidence = lyhyt suora lainaus tekstistä, ei omia huomioita (älä kirjoita esim. \\\"Tarkista onko jo tehty\\\"). timing = esim. \\\"2027\\\", \\\"suunnitteilla\\\", \\\"PTS 2026–2028\\\" tai \\\"\\\".\\n- vaihe = kuinka pitkällä remontti on: \\\"paatetty\\\" (yhtiökokous päättänyt, urakoitsija valittu tai kilpailutus käynnissä, työt alkaneet tai lupa myönnetty), \\\"suunniteltu\\\" (PTS:ssä tai suunnitelmassa, hankesuunnittelu tai kuntotutkimus tehty tai käynnissä, ei vielä päätetty) tai \\\"tarve\\\" (ei päätöstä eikä suunnitelmaa, esim. \\\"edessä\\\", \\\"ajankohtainen lähivuosina\\\"). Jos epävarma, valitse alempi vaihe.\\n- Älä keksi mitään, mitä tekstissä ei lue. Jos tulevia remontteja ei ole, palauta tyhjä lista.\\n\\nYhteystiedot: poimi vain tekstissä näkyvät tiedot: taloyhtiön nimi, isännöitsijä (isännöintiyritys tai, jos yritystä ei mainita, henkilö), isännöitsijän henkilön nimi (isannoitsija_henkilo, jos teksti nimeää sekä yrityksen että henkilön), isännöitsijän puhelin ja sähköposti sekä huoltoyhtiö (kiinteistöhuolto) ja sen puhelin. Muuten \\\"\\\".\\n\\nRakennus: rakennusvuosi = rakennuksen valmistumis- tai rakennusvuosi numerona (esim. 1972), tai null jos tekstissä ei ole. talotyyppi = yksi näistä: \\\"Kerrostalo\\\", \\\"Rivitalo\\\", \\\"Paritalo\\\", \\\"Omakotitalo\\\", \\\"Muu\\\", tai \\\"\\\" jos tekstistä ei selviä (luhtitalo = \\\"Kerrostalo\\\", erillistalo = \\\"Omakotitalo\\\").\\n\\nPalauta VAIN validi JSON ilman markdownia:\\n{\\\"taloyhtio\\\":\\\"\\\",\\\"isannoitsija\\\":\\\"\\\",\\\"isannoitsija_henkilo\\\":\\\"\\\",\\\"isannoitsija_puh\\\":\\\"\\\",\\\"isannoitsija_email\\\":\\\"\\\",\\\"huoltoyhtio\\\":\\\"\\\",\\\"huoltoyhtio_puh\\\":\\\"\\\",\\\"rakennusvuosi\\\":null,\\\"talotyyppi\\\":\\\"\\\",\\\"tulevat_remontit\\\":\\\"lyhyt tiivistelmä tulevista remonteista\\\",\\\"renovations\\\":[{\\\"remonttityyppi\\\":\\\"\\\",\\\"confidence\\\":0,\\\"timing\\\":\\\"\\\",\\\"evidence\\\":\\\"\\\",\\\"vaihe\\\":\\\"\\\"}]}\";\nconst types = (listing.remonttityypit || []).map(t => '- ' + t).join('\\n');\nreturn [{ json: {\n  ...listing,\n  ok,\n  error: ok ? '' : (useOwnText ? 'Imported listing has no text to analyse' : `Detail page failed (status ${status || 'n/a'}, ${text.length} chars)`),\n  ai_system_prompt: PROMPT.replace('__TYPES__', types),\n  ai_user_prompt: useOwnText\n    ? `Taloyhtiö: ${listing.taloyhtio || ''}\\nKaupunki: ${listing.kaupunki || ''}\\nOsoite: ${listing.osoite || ''}\\n\\nKohteen teksti:\\n${text}`\n    : `URL: ${listing.url}\\nKaupunki: ${listing.kaupunki || ''}\\nOsoite: ${listing.osoite || ''}\\nIlmoituksen kuvaus: ${listing.description || ''}\\n\\nKohdesivun teksti:\\n${text}`,\n} }];\n"
+        "jsCode": "const listing = $('LOOP – Listings').first().json;\nconst useOwnText = listing.fetch_detail === false;\nconst h = useOwnText ? {} : ($input.first()?.json || {});\nconst status = Number(h.statusCode || 0);\nconst html = String(h.pageHtml ?? h.body ?? h.data ?? '').slice(0, 200000);\n\nlet text = html\n  .replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')\n  .replace(/<style[\\s\\S]*?<\\/style>/gi, ' ')\n  .replace(/<noscript[\\s\\S]*?<\\/noscript>/gi, ' ')\n  .replace(/<svg[\\s\\S]*?<\\/svg>/gi, ' ')\n  .replace(/<img[^>]*>/gi, ' ')\n  .replace(/<[^>]+>/g, ' ')\n  .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&quot;/gi, '\"').replace(/&#39;/gi, \"'\")\n  .replace(/\\s+/g, ' ')\n  .trim();\nfor (const marker of ['Taloyhtiö', 'Tulevat remontit', 'Asunnon lisätiedot', 'Perustiedot', 'Kohdenumero', 'Rakennuksen tiedot', 'Asunnon kuvaus']) {\n  const idx = text.indexOf(marker);\n  if (idx >= 0) { text = text.slice(idx); break; }\n}\ntext = text.slice(0, 12000);\nif (useOwnText) text = String(listing.description || '').replace(/\\s+/g, ' ').trim().slice(0, 12000);\n\nconst ok = useOwnText\n  ? text.length >= 30\n  : !h.error && (status === 0 || (status >= 200 && status < 300)) && text.length > 200;\nconst PROMPT = \"Olet kiinteistöalan analyytikko. Saat suomalaisen myytävän asunnon ilmoituksen tekstin.\\nTehtäväsi on poimia taloyhtiön tiedot ja kohteen TULEVAT remontit.\\n\\nRemonttityypit (käytä TÄSMÄLLEEN näitä nimiä):\\n__TYPES__\\n\\nSäännöt tuleville remonteille:\\n- Ota mukaan vain tuleva, suunniteltu, päätetty, budjetoitu, ehdotettu, kuntoarviossa tai PTS:ssä mainittu tai muuten vielä tekemätön työ.\\n- ÄLÄ ota mukaan jo tehtyjä, valmistuneita tai aiemmin toteutettuja remontteja.\\n- Luokittele jokainen tuleva remontti yhteen tyyppiin. Jos sopivaa tyyppiä ei ole, käytä \\\"Muu remontti\\\".\\n- \\\"Lukkoremontti / kulunvalvonta\\\": lukitus, lukkojen tai avainten uusiminen, sarjoitus, sähkölukitus, iLOQ, kulunvalvonta tai kulkuoikeudet oviin ja sisäänkäynteihin. EI kameravalvontaa, murtohälytintä, paloilmoitinta eikä pelkkää ovipuhelinta.\\n- \\\"Putkiremontti\\\": linjasaneeraus, putkiremontti, viemärien, käyttövesi- tai vesijohtoputkien uusiminen tai sukitus, pystyviemärit, tonttiviemärit.\\n- \\\"Vesikalusteiden uusiminen / korjaaminen\\\": hanojen, sekoittajien, WC-istuinten, suihkujen, altaiden, vesi- tai sulkuventtiilien tai huoneistokohtaisten vesimittareiden uusiminen tai korjaus ilman koko putkiremonttia. Jos kalusteet uusitaan osana linjasaneerausta, käytä \\\"Putkiremontti\\\".\\n- \\\"Sähkö- ja tietoliikennejärjestelmät\\\": sähköverkon, sähköpääkeskuksen, nousujohtojen, antenni-, valokuitu- tai tietoliikenneverkon uusiminen.\\n- \\\"Lämmitystaparemontti\\\": lämmitystavan vaihto, esim. siirtyminen kaukolämmöstä, öljystä tai sähköstä maalämpöön, ilma-vesi- tai poistoilmalämpöpumppuun tai hybridiratkaisuun, lämpökaivojen poraus, maalämpöhanke.\\n- \\\"Lämmityslaiteasennus\\\": lämmityslaitteiden uusiminen tai asennus ilman lämmitystavan vaihtoa: lämmönjakokeskus, lämmönsiirrin, kaukolämpölaitteet, lämmityskattila, kiertovesipumput, patterit, patteriventtiilit tai termostaatit, lämmönjakohuoneen laitteet.\\n- \\\"Lämpöjohtoverkoston vianetsintä / tasapainotus\\\": patteriverkoston tai lämmitysverkoston perussäätö, linjasäätö, tasapainotus, lämpöjohtojen vuodot, vianetsintä, lämmitysverkoston korjaus tai uusiminen, epätasainen lämpö huoneistoissa.\\n- \\\"Julkisivuremontti\\\": julkisivu, ikkunat, parvekkeet.\\n- \\\"Katto- ja vesikattoremontti\\\": katto, vesikatto, yläpohja (ei pelkkä yläpohjan lisäeristys).\\n- \\\"Ilmanvaihdon puhdistus ja säätö\\\": ilmanvaihtokanavien tai IV-hormien puhdistus tai nuohous, ilmamäärien mittaus, ilmanvaihdon säätö tai tasapainotus sekä ilmanvaihtokoneiden tai -järjestelmän uusiminen tai peruskorjaus.\\n- \\\"Yläpohjan lisäeristys\\\": yläpohjan tai ullakon lisäeristys.\\n- \\\"Huoneistoremontit\\\": huoneistojen sisällä tehtävät työt: kylpyhuone-, märkätila- tai keittiöremontit, pintaremontit, lattiat, kaapistot tai muut huoneistokohtaiset remontit. Pelkkä vesikalusteiden vaihto on \\\"Vesikalusteiden uusiminen / korjaaminen\\\"; linjasaneerauksen yhteydessä uusittavat kylpyhuoneet ovat \\\"Putkiremontti\\\".\\n- \\\"Yleisten tilojen remontti\\\": taloyhtiön yhteisten sisätilojen remontit: porrashuoneet ja rappukäytävät (maalaus, pinnat, lattiat, valaistus osana porrashuoneremonttia), saunaosasto, pesu- ja pyykkitupa, kuivaushuone, kerhohuone, väestönsuoja, kellari-, varasto- ja muut yhteiset tilat. EI porrashuoneen ikkunoita (\\\"Julkisivuremontti\\\"), lukitusta (\\\"Lukkoremontti / kulunvalvonta\\\") eikä ilmanvaihtoa.\\n- \\\"Muu remontti\\\": kaikki muu tuleva taloyhtiön työ, jolle ei ole omaa tyyppiä, esim. hissit, piha-alueet, pysäköinti, salaojat, perustukset, autokatokset.\\n- confidence 0–100 = kuinka varmasti teksti kertoo juuri tämän tyyppisestä TULEVASTA työstä.\\n- evidence = lyhyt suora lainaus tekstistä, ei omia huomioita (älä kirjoita esim. \\\"Tarkista onko jo tehty\\\"). timing = esim. \\\"2027\\\", \\\"suunnitteilla\\\", \\\"PTS 2026–2028\\\" tai \\\"\\\".\\n- vaihe = kuinka pitkällä remontti on: \\\"paatetty\\\" (yhtiökokous päättänyt, urakoitsija valittu tai kilpailutus käynnissä, työt alkaneet tai lupa myönnetty), \\\"suunniteltu\\\" (PTS:ssä tai suunnitelmassa, hankesuunnittelu tai kuntotutkimus tehty tai käynnissä, ei vielä päätetty) tai \\\"tarve\\\" (ei päätöstä eikä suunnitelmaa, esim. \\\"edessä\\\", \\\"ajankohtainen lähivuosina\\\"). Jos epävarma, valitse alempi vaihe.\\n- Älä keksi mitään, mitä tekstissä ei lue. Jos tulevia remontteja ei ole, palauta tyhjä lista.\\n\\nYhteystiedot: poimi vain tekstissä näkyvät tiedot: taloyhtiön nimi, isännöitsijä (isännöintiyritys tai, jos yritystä ei mainita, henkilö), isännöitsijän henkilön nimi (isannoitsija_henkilo, jos teksti nimeää sekä yrityksen että henkilön), isännöitsijän puhelin ja sähköposti sekä huoltoyhtiö (kiinteistöhuolto) ja sen puhelin. Muuten \\\"\\\".\\n\\nRakennus: rakennusvuosi = rakennuksen valmistumis- tai rakennusvuosi numerona (esim. 1972), tai null jos tekstissä ei ole. talotyyppi = yksi näistä: \\\"Kerrostalo\\\", \\\"Rivitalo\\\", \\\"Paritalo\\\", \\\"Omakotitalo\\\", \\\"Muu\\\", tai \\\"\\\" jos tekstistä ei selviä (luhtitalo = \\\"Kerrostalo\\\", erillistalo = \\\"Omakotitalo\\\").\\n\\nPalauta VAIN validi JSON ilman markdownia:\\n{\\\"taloyhtio\\\":\\\"\\\",\\\"isannoitsija\\\":\\\"\\\",\\\"isannoitsija_henkilo\\\":\\\"\\\",\\\"isannoitsija_puh\\\":\\\"\\\",\\\"isannoitsija_email\\\":\\\"\\\",\\\"huoltoyhtio\\\":\\\"\\\",\\\"huoltoyhtio_puh\\\":\\\"\\\",\\\"rakennusvuosi\\\":null,\\\"talotyyppi\\\":\\\"\\\",\\\"tulevat_remontit\\\":\\\"lyhyt tiivistelmä tulevista remonteista\\\",\\\"renovations\\\":[{\\\"remonttityyppi\\\":\\\"\\\",\\\"confidence\\\":0,\\\"timing\\\":\\\"\\\",\\\"evidence\\\":\\\"\\\",\\\"vaihe\\\":\\\"\\\"}]}\";\nconst types = (listing.remonttityypit || []).map(t => '- ' + t).join('\\n');\nreturn [{ json: {\n  ...listing,\n  ok,\n  error: ok ? '' : (useOwnText ? 'Imported listing has no text to analyse' : `Detail page failed (status ${status || 'n/a'}, ${text.length} chars)`),\n  ai_system_prompt: PROMPT.replace('__TYPES__', types),\n  ai_user_prompt: useOwnText\n    ? `Taloyhtiö: ${listing.taloyhtio || ''}\\nKaupunki: ${listing.kaupunki || ''}\\nOsoite: ${listing.osoite || ''}\\n\\nKohteen teksti:\\n${text}`\n    : `URL: ${listing.url}\\nKaupunki: ${listing.kaupunki || ''}\\nOsoite: ${listing.osoite || ''}\\nIlmoituksen kuvaus: ${listing.description || ''}\\n\\nKohdesivun teksti:\\n${text}`,\n} }];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -251,7 +251,7 @@
         1760,
         260
       ],
-      "id": "e4ffe399-c2bf-43ae-8461-6b94dc797213",
+      "id": "51fa5235-58d9-4d67-8f75-df1a2cfb1c0a",
       "name": "CODE – Build Analysis Prompt"
     },
     {
@@ -265,7 +265,7 @@
           },
           "conditions": [
             {
-              "id": "e67eb6bb-d0e3-4271-923b-5ab8fd12000c",
+              "id": "5d8b0d30-68cd-494d-b00c-3f08d0d236be",
               "leftValue": "={{ $json.ok }}",
               "rightValue": "",
               "operator": {
@@ -286,7 +286,7 @@
         1980,
         260
       ],
-      "id": "a19a50dd-4f0d-463e-a979-01516edfabd5",
+      "id": "fa35882a-5020-4390-8832-1ad409a76d55",
       "name": "IF – Page OK"
     },
     {
@@ -317,7 +317,7 @@
         2200,
         180
       ],
-      "id": "ee8693e1-8c6a-4f0f-be4a-9518ca1ba994",
+      "id": "253ff9f7-afc6-4c84-8050-74b5084a2497",
       "name": "AI – Analyze Listing",
       "credentials": {
         "openAiApi": {
@@ -340,7 +340,7 @@
         2420,
         260
       ],
-      "id": "d512395b-d8ca-4173-9bfe-55e978e8b6ba",
+      "id": "78ed9d57-8927-4e9c-a5a6-acbdc92716f4",
       "name": "CODE – Parse Analysis"
     },
     {
@@ -371,7 +371,7 @@
         2640,
         260
       ],
-      "id": "bccf5d1d-b099-4c6f-838f-66b4b71c522c",
+      "id": "d95ab089-da06-4f45-9b07-348129b67f2c",
       "name": "HTTP – CRM Save Analysis",
       "retryOnFail": true,
       "maxTries": 3,
@@ -388,7 +388,7 @@
         1320,
         -80
       ],
-      "id": "7976b4f3-6adc-4dbd-8958-aa2a1acddedb",
+      "id": "4c3ad2f4-bc7b-4f97-98fe-d0cdf91b47d5",
       "name": "CODE – More To Claim"
     },
     {
@@ -402,7 +402,7 @@
           },
           "conditions": [
             {
-              "id": "51de8908-45e0-4fb9-871c-ce036a5d76e4",
+              "id": "374526a0-b8c0-480c-8386-b0140cff4472",
               "leftValue": "={{ $json.more }}",
               "rightValue": "",
               "operator": {
@@ -423,7 +423,7 @@
         1540,
         -80
       ],
-      "id": "8049b7e3-3694-4682-9fa5-6d6ed4d2ae12",
+      "id": "2aec6f11-fa20-4bf9-ad08-bf9a962e1387",
       "name": "IF – Claim Again"
     }
   ],

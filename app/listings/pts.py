@@ -26,6 +26,7 @@ RENOVATION_MARKS: dict[str, tuple[str, str, str]] = {
     "Huoneistoremontit": ("Hu", "Huoneistot", "neutral"),
     "Ilmanvaihdon puhdistus ja säätö": ("Iv", "Ilmanvaihto", "info"),
     "Yläpohjan lisäeristys": ("Yp", "Yläpohja", "warning"),
+    "Yleisten tilojen remontti": ("Yt", "Yleiset tilat", "neutral"),
     "Muu remontti": ("Mu", "Muu", "neutral"),
 }
 

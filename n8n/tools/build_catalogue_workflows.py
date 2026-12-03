@@ -372,7 +372,9 @@ Säännöt tuleville remonteille:
 - "Katto- ja vesikattoremontti": katto, vesikatto, yläpohja (ei pelkkä yläpohjan lisäeristys).
 - "Ilmanvaihdon puhdistus ja säätö": ilmanvaihtokanavien tai IV-hormien puhdistus tai nuohous, ilmamäärien mittaus, ilmanvaihdon säätö tai tasapainotus sekä ilmanvaihtokoneiden tai -järjestelmän uusiminen tai peruskorjaus.
 - "Yläpohjan lisäeristys": yläpohjan tai ullakon lisäeristys.
-- "Huoneistoremontit": huoneistojen kylpyhuoneet, keittiöt tai muut huoneistokohtaiset remontit. Pelkkä vesikalusteiden vaihto on "Vesikalusteiden uusiminen / korjaaminen".
+- "Huoneistoremontit": huoneistojen sisällä tehtävät työt: kylpyhuone-, märkätila- tai keittiöremontit, pintaremontit, lattiat, kaapistot tai muut huoneistokohtaiset remontit. Pelkkä vesikalusteiden vaihto on "Vesikalusteiden uusiminen / korjaaminen"; linjasaneerauksen yhteydessä uusittavat kylpyhuoneet ovat "Putkiremontti".
+- "Yleisten tilojen remontti": taloyhtiön yhteisten sisätilojen remontit: porrashuoneet ja rappukäytävät (maalaus, pinnat, lattiat, valaistus osana porrashuoneremonttia), saunaosasto, pesu- ja pyykkitupa, kuivaushuone, kerhohuone, väestönsuoja, kellari-, varasto- ja muut yhteiset tilat. EI porrashuoneen ikkunoita ("Julkisivuremontti"), lukitusta ("Lukkoremontti / kulunvalvonta") eikä ilmanvaihtoa.
+- "Muu remontti": kaikki muu tuleva taloyhtiön työ, jolle ei ole omaa tyyppiä, esim. hissit, piha-alueet, pysäköinti, salaojat, perustukset, autokatokset.
 - confidence 0–100 = kuinka varmasti teksti kertoo juuri tämän tyyppisestä TULEVASTA työstä.
 - evidence = lyhyt suora lainaus tekstistä, ei omia huomioita (älä kirjoita esim. "Tarkista onko jo tehty"). timing = esim. "2027", "suunnitteilla", "PTS 2026–2028" tai "".
 - vaihe = kuinka pitkällä remontti on: "paatetty" (yhtiökokous päättänyt, urakoitsija valittu tai kilpailutus käynnissä, työt alkaneet tai lupa myönnetty), "suunniteltu" (PTS:ssä tai suunnitelmassa, hankesuunnittelu tai kuntotutkimus tehty tai käynnissä, ei vielä päätetty) tai "tarve" (ei päätöstä eikä suunnitelmaa, esim. "edessä", "ajankohtainen lähivuosina"). Jos epävarma, valitse alempi vaihe.

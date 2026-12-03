@@ -32,9 +32,14 @@ RENOVATION_WORDS: dict[str, tuple[str, ...]] = {
     "Lämmityslaiteasennus": ("lammityslait", "lammonjako", "lammonsiirr", "lammityskattil", "kiertovesipump", "termostaat", "patterien uusi"),
     "Lämpöjohtoverkoston vianetsintä / tasapainotus": ("lampojohto", "lammitysverk", "patteriverk", "perussaat", "linjasaat", "lammityksen tasapainot", "lammityksen saat"),
     "Vesikalusteiden uusiminen / korjaaminen": ("vesikalust", "hanat", "hanoje", "wc-istui", "sekoittaj", "vesimittar"),
-    "Huoneistoremontit": ("huoneistoremont", "kylpyhuone", "keittio", "pintaremont"),
+    "Huoneistoremontit": ("huoneistoremont", "huoneistojen", "kylpyhuone", "keittio", "pintaremont"),
     "Ilmanvaihdon puhdistus ja säätö": ("ilmanvaih", "iv-kanav", "iv-puhdist", "ilmastoin"),
     "Yläpohjan lisäeristys": ("ylapohjan lisaerist", "lisaerist", "ylapohjan erist"),
+    "Yleisten tilojen remontti": (
+        "yleiset tilat", "yleisten tilojen", "yleistila", "yhteiset tilat", "yhteisten tilojen", "yhteistila",
+        "porrashuone", "porraskaytav", "rappukaytav", "saunaosast", "pesutupa", "pyykkitupa", "kuivaushuone",
+        "kerhohuone", "vaestonsuoj",
+    ),
     "Muu remontti": ("muu remontti", "muut remontit"),
 }
 BUILDING_WORDS = {
