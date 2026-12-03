@@ -645,7 +645,7 @@ def _listing_passes(profile: SearchProfile, listing: Listing) -> bool:
 
 
 def _best_renovation(
-    profile: SearchProfile, listing: Listing, *, now: datetime | None = None
+    profile: SearchProfile, listing: Listing, *, now: datetime | None = None, strict: bool | None = None
 ) -> ListingRenovation | None:
     """The profile's best (highest confidence) wanted renovation on the listing."""
     now = now or _now()
@@ -663,7 +663,8 @@ def _best_renovation(
     # so a type it dropped (done since, say) is no target any more, and a
     # renovation dated years back is none either. Register estimates always
     # follow the outlook: they come from it.
-    strict = bool(current_app.config.get("PAST_RENOVATIONS_EXCLUDED", False))
+    if strict is None:
+        strict = bool(current_app.config.get("PAST_RENOVATIONS_EXCLUDED", False))
     if strict or listing.is_estimate:
         outlook = company_outlook([listing])
         if outlook is not None:
@@ -698,7 +699,7 @@ def estimates_allowed(organization_id: int | None) -> bool:
 
 
 def _profile_wants(
-    profile: SearchProfile, listing: Listing, *, now: datetime | None = None
+    profile: SearchProfile, listing: Listing, *, now: datetime | None = None, strict: bool | None = None
 ) -> ListingRenovation | None:
     if not profile.is_active or profile.source != SOURCE:
         return None
@@ -706,7 +707,7 @@ def _profile_wants(
         return None
     if not _listing_passes(profile, listing):
         return None
-    return _best_renovation(profile, listing, now=now)
+    return _best_renovation(profile, listing, now=now, strict=strict)
 
 
 def _ensure_contact_queued(listing: Listing) -> None:
