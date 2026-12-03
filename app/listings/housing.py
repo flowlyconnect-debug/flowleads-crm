@@ -324,10 +324,15 @@ def org_company_listings(organization_id: int, groups: set[str]) -> dict:
         return {}
     keys = {g for g in groups if not g.startswith("l:")}
     singles = {int(g[2:]) for g in groups if g.startswith("l:")}
-    query = (
-        db.session.query(Listing)
-        .join(ListingMatch, ListingMatch.listing_id == Listing.id)
-        .filter(ListingMatch.organization_id == organization_id, Listing.is_active.is_(True))
+    from sqlalchemy.orm import selectinload
+
+    # The organization's listings by id (no DISTINCT over the wide rows) and
+    # their renovations in one extra query: score_target reads them.
+    org_listing_ids = db.session.query(ListingMatch.listing_id).filter(
+        ListingMatch.organization_id == organization_id
+    )
+    query = Listing.query.options(selectinload(Listing.renovations)).filter(
+        Listing.id.in_(org_listing_ids), Listing.is_active.is_(True)
     )
     criteria = []
     if keys:
@@ -336,7 +341,7 @@ def org_company_listings(organization_id: int, groups: set[str]) -> dict:
         criteria.append(Listing.id.in_(singles))
     query = query.filter(db.or_(*criteria))
     result: dict[str, list] = {}
-    for listing in query.distinct().all():
+    for listing in query.all():
         group = company_group(listing)
         if group in groups and all(l.id != listing.id for l in result.get(group, [])):
             result.setdefault(group, []).append(listing)
@@ -351,7 +356,14 @@ def refresh_scores(organization_id: int | None = None, *, now: datetime | None =
     from app.listings.target_services import organization_wanted_types
 
     now = now or datetime.now(timezone.utc)
-    query = ListingMatch.query.filter(ListingMatch.status == "pending")
+    from sqlalchemy.orm import joinedload, selectinload
+
+    from app.listings.models import Listing
+
+    # listing and renovations loaded with the matches, not one query per match
+    query = ListingMatch.query.options(
+        joinedload(ListingMatch.listing).selectinload(Listing.renovations)
+    ).filter(ListingMatch.status == "pending")
     if organization_id is not None:
         query = query.filter(ListingMatch.organization_id == organization_id)
     by_org: dict[int, list] = {}

@@ -1040,18 +1040,48 @@ def merge_into_existing_leads(
         query = query.filter(ListingMatch.profile_id.in_(profile_ids))
     from app.billing.services import targets_locked
 
-    merged = 0
+    from sqlalchemy.orm import joinedload
+
+    from app.leads.models import Lead
+
     locked: dict[int, bool] = {}
-    for match in query.all():
+    candidates = []
+    for match in query.options(joinedload(ListingMatch.listing)).all():
         # an organization without target access gets nothing new from the catalogue
         if match.organization_id not in locked:
             locked[match.organization_id] = targets_locked(match.organization_id)
-        if locked[match.organization_id]:
-            continue
-        same = _same_housing_company_lead(match, match.listing)
-        if same is not None:
-            _merge_into_lead(match, match.listing, same, now)
-            merged += 1
+        if not locked[match.organization_id]:
+            candidates.append(match)
+    if not candidates:
+        return 0
+
+    # The housing companies' existing leads in one query (oldest first, as in
+    # _same_housing_company_lead), not one query per pending match.
+    org_ids = {m.organization_id for m in candidates}
+    keys = {m.listing.company_key for m in candidates}
+    lead_ids: dict[tuple[int, str], list[int]] = {}
+    rows = (
+        db.session.query(ListingMatch.organization_id, Listing.company_key, ListingMatch.lead_id)
+        .join(Listing, Listing.id == ListingMatch.listing_id)
+        .filter(
+            ListingMatch.organization_id.in_(org_ids),
+            ListingMatch.lead_id.isnot(None),
+            Listing.company_key.in_(keys),
+        )
+        .order_by(ListingMatch.lead_created_at.asc())
+        .all()
+    )
+    for org_id, key, lead_id in rows:
+        lead_ids.setdefault((org_id, key), []).append(lead_id)
+
+    merged = 0
+    for match in candidates:
+        for lead_id in lead_ids.get((match.organization_id, match.listing.company_key), ()):
+            lead = db.session.get(Lead, lead_id)
+            if lead is not None:
+                _merge_into_lead(match, match.listing, lead, now)
+                merged += 1
+                break
     if merged:
         db.session.commit()
     return merged
