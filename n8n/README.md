@@ -15,8 +15,8 @@ Asiakaskohtaisia ajoja ei ole. Hakuprofiilit ovat CRM:ssä suodattimia, joita n8
 | Tiedosto | Rooli |
 |---|---|
 | `workflows/flowleads-crawler.json` | **FlowLeads – Kohdekeruu (Crawler)** |
-| `workflows/flowleads-analyzer.json` | **FlowLeads – Kohdeanalyysi (Analyzer)** (OpenAI) |
-| `workflows/flowleads-enricher.json` | **FlowLeads – Yhteystietohaku (Enricher)** (OpenAI) |
+| `workflows/flowleads-analyzer.json` | **FlowLeads – Kohdeanalyysi (Analyzer)** (Claude) |
+| `workflows/flowleads-enricher.json` | **FlowLeads – Yhteystietohaku (Enricher)** (Claude) |
 | `tools/build_catalogue_workflows.py` | Generoi kolme workflowta. **Älä muokkaa JSONeja käsin**, vaan muokkaa tätä ja aja uudelleen. |
 | `tools/build_workflows.py` | Kirjasto: lataa tuotannon Lead Worker -exportin (`source/`) ja korjaa sen bugit. Oikotie- ja Finder/Asiakastieto-nodet otetaan sieltä. |
 | `source/` | Alkuperäiset tuotantoexportit (Lead Worker, Liidi Ohjaaja). |
@@ -34,7 +34,7 @@ Uudet nimet eivät törmää vanhoihin workfloweihin. Vanhoihin ei kosketa.
 3. Avaa jokaisesta **`SET – Config`** ja aseta:
    - `crm_base_url` = esim. `https://flowleads-crm.onrender.com`
    - `n8n_secret` = sama arvo kuin Renderin `N8N_MASTER_SECRET`
-4. Analyzer ja Enricher: tarkista, että OpenAI-nodet käyttävät "OpenAi account" -credentialia.
+4. Analyzer ja Enricher: valitse Anthropic-credential nodeihin `MODEL – Claude (…)` (AI Agent + Anthropic Chat Model, malli `claude-haiku-5-5`; vaihto `build_catalogue_workflows.py::CLAUDE_MODEL`).
 5. Testaa käsin (alla) ja aktivoi sitten kaikki kolme.
 6. Kun liidejä tulee, poista käytöstä vanhat (Liidi Ohjaaja, Lead Worker, FlowLeads – Job Poller/Dispatcher/Lead Worker…).
 

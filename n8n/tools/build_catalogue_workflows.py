@@ -56,6 +56,50 @@ def take(lib, name, pos, *, rename=None, **overrides):
     return n
 
 
+# AI calls go through the AI Agent node with Claude as the chat model (owner's
+# choice 12/2026, replaces the OpenAI nodes). Haiku: structured extraction from
+# Finnish listing text, the cheapest model that does it well at catalogue volume.
+CLAUDE_MODEL = "claude-haiku-5-5"
+# The agent returns {output: "<text>"} (the old OpenAI node {output: [{content: [{text}]}]});
+# the parsers below accept both.
+
+
+def claude_agent(name, pos, *, user_expr, system_expr=None, max_tokens=4096):
+    """AI Agent node + its Claude model sub-node. Returns (agent, model)."""
+    options = {"enableStreaming": False}
+    if system_expr:
+        options["systemMessage"] = system_expr
+    agent = node(
+        name,
+        "@n8n/n8n-nodes-langchain.agent",
+        {"promptType": "define", "text": user_expr, "options": options},
+        pos,
+        3.1,
+        retryOnFail=True,
+        maxTries=3,
+        waitBetweenTries=5000,
+        onError="continueRegularOutput",
+    )
+    model = node(
+        "MODEL – Claude (" + name.split("– ", 1)[-1] + ")",
+        "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+        {
+            "model": {"__rl": True, "mode": "id", "value": CLAUDE_MODEL},
+            "options": {"maxTokensToSample": max_tokens, "temperature": 0},
+        },
+        [pos[0], pos[1] + 220],
+        1.3,
+        notes="Valitse Anthropic-credential (Claude API -avain).",
+    )
+    return agent, model
+
+
+def connect_model(conns, model, agent):
+    conns.setdefault(model["name"], {}).setdefault("ai_languageModel", [[]])[0].append(
+        {"node": agent["name"], "type": "ai_languageModel", "index": 0}
+    )
+
+
 def config_node(pos):
     return node(
         "SET – Config",
@@ -503,12 +547,14 @@ return [{ json: {
     )
     nodes.append(bool_if("IF – Page OK", "={{ $json.ok }}", [1980, 260]))
 
-    ai = take(lib, "AI – Extract Company and Contact Clues", [2200, 180], rename="AI – Analyze Listing")
-    ai["parameters"]["responses"]["values"] = [
-        {"role": "system", "content": "={{ $json.ai_system_prompt }}"},
-        {"content": "={{ $json.ai_user_prompt }}"},
-    ]
-    nodes.append(ai)
+    ai, ai_model = claude_agent(
+        "AI – Analyze Listing",
+        [2200, 180],
+        user_expr="={{ $json.ai_user_prompt }}",
+        system_expr="={{ $json.ai_system_prompt }}",
+    )
+    nodes += [ai, ai_model]
+    connect_model(c, ai_model, ai)
 
     nodes.append(
         code(
@@ -523,8 +569,11 @@ if (out.error) {
   const e = typeof out.error === 'string' ? out.error : (out.error.message || JSON.stringify(out.error));
   return [{ json: { ...base, body: { status: 'failed', error: ('AI: ' + e).slice(0, 1000) } } }];
 }
-const raw = String(out.output?.[0]?.content?.[0]?.text || out.output?.[0]?.text || out.text || '')
+let raw = String(typeof out.output === 'string' ? out.output : (out.output?.[0]?.content?.[0]?.text || out.output?.[0]?.text || out.text || ''))
   .trim().replace(/^```json\\s*/i, '').replace(/^```\\s*/i, '').replace(/```$/i, '').trim();
+// Claude may put a sentence around the JSON: keep the outermost object.
+const j0 = raw.indexOf('{'), j1 = raw.lastIndexOf('}');
+if (j0 >= 0 && j1 > j0) raw = raw.slice(j0, j1 + 1);
 let a;
 try { a = JSON.parse(raw); } catch (e) {
   return [{ json: { ...base, body: { status: 'failed', error: 'AI JSON parse failed: ' + raw.slice(0, 300) } } }];
@@ -666,7 +715,27 @@ return { json: {
     ]
     x = 1320
     for name in FALLBACK_CHAIN:
-        nodes.append(take(lib, name, [x, 200]))
+        if name == "AI – Extract Fallback Contact Info":
+            prompt = lib[name]["parameters"]["responses"]["values"][0]["content"]
+            agent, model = claude_agent(name, [x, 200], user_expr=prompt, max_tokens=1024)
+            nodes += [agent, model]
+            connect_model(c, model, agent)
+        elif name == "PARSE – Normalize Fallback Contact Data":
+            n = take(lib, name, [x, 200])
+            old = "const raw =\n  input.output?.[0]?.content?.[0]?.text ||"
+            assert old in n["parameters"]["jsCode"], "fallback parser changed in the source export"
+            n["parameters"]["jsCode"] = n["parameters"]["jsCode"].replace(
+                old,
+                "const raw =\n  (typeof input.output === 'string' ? input.output : '') ||\n  input.output?.[0]?.content?.[0]?.text ||",
+            )
+            n["parameters"]["jsCode"] = n["parameters"]["jsCode"].replace(
+                "  .trim();\n\nlet parsed = {};",
+                "  .trim();\n{\n  const j0 = cleaned.indexOf('{'), j1 = cleaned.lastIndexOf('}');\n"
+                "  if (j0 >= 0 && j1 > j0) cleaned = cleaned.slice(j0, j1 + 1);\n}\n\nlet parsed = {};",
+            )
+            nodes.append(n)
+        else:
+            nodes.append(take(lib, name, [x, 200]))
         x += 220
     nodes.append(
         code(
@@ -739,9 +808,11 @@ def _check(wf):
     assert len(names) == len(set(names)), "duplicate node names"
     for src, spec in wf["connections"].items():
         assert src in names, src
-        for outs in spec["main"]:
-            for o in outs:
-                assert o["node"] in names, (src, o["node"])
+        for kind, groups in spec.items():
+            for outs in groups:
+                for o in outs:
+                    assert o["node"] in names, (src, o["node"])
+                    assert o["type"] == kind, (src, o)
 
 
 def main():

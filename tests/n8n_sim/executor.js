@@ -215,6 +215,20 @@ async function execNode(name, input, prevNode) {
         out.push(mkItem({ output: [{ content: [{ text: mocks.openai(values, node.name) }] }] }, { ...it.lineage }));
       }
       outputs = [out];
+    } else if (t === 'agent') {
+      // AI Agent with a chat model sub-node: same mock answers as the old OpenAI node
+      const out = [];
+      for (const it of input) {
+        const p = deepEval(node.parameters, it, prevNode);
+        const values = [];
+        if (p.options && p.options.systemMessage) values.push({ role: 'system', content: p.options.systemMessage });
+        values.push({ content: p.text });
+        const model = Object.entries(wf.connections).find(([, spec]) =>
+          (spec.ai_languageModel || []).some(outs => outs.some(o => o.node === name)));
+        if (!model) throw new Error('agent has no chat model connected');
+        out.push(mkItem({ output: mocks.openai(values, node.name) }, { ...it.lineage }));
+      }
+      outputs = [out];
     } else throw new Error(`node type not supported in sim: ${node.type}`);
   } catch (e) {
     if (node.onError === 'continueRegularOutput') outputs = [input.map(it => mkItem({ error: { message: e.message } }, it.lineage))];
