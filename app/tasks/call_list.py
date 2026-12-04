@@ -164,39 +164,7 @@ def call_row(task: Task, now: datetime | None = None) -> dict:
         "city": (meta.get("kaupunki") or "").strip(),
         "late": _aware(task.due_date) < start_of_today,
         "pts": pts_from_text((meta.get("remonttityyppi") or "").strip(), str(meta.get("remontin_ajankohta") or "")),
-        "script": call_script(lead, meta),
     }
-
-
-_QUOTE_MAX = 220
-
-
-def call_script(lead, meta: dict) -> list[dict]:
-    """What to say on the call, from what the catalogue knows about the
-    housing company: why we call, the source's own words, and the questions
-    that move a housing company's renovation forward. Empty for a lead that
-    did not come from Kohteet (no renovation to talk about)."""
-    renovation = (meta.get("remonttityyppi") or "").strip()
-    if lead is None or not renovation:
-        return []
-    company = (meta.get("taloyhtio") or lead.company or "").strip()
-    city = (meta.get("kaupunki") or "").strip()
-    timing = str(meta.get("remontin_ajankohta") or "").strip()
-    # the caller must be able to say where the information is from
-    source = "asunnon myynti-ilmoituksesta" if (meta.get("oikotie_url") or "").strip() else "julkisista tiedoista"
-    quote = " ".join(str(meta.get("tulevat_remontit") or "").split())
-    if len(quote) > _QUOTE_MAX:
-        quote = quote[: _QUOTE_MAX - 1].rsplit(" ", 1)[0] + "…"
-    opening = "Soitan taloyhtiön " + (company or "remonttihankkeen") + " asiasta" + (f" ({city})" if city and city.lower() not in company.lower() else "") + "."
-    reason = f"Huomasin {source}, että taloyhtiöön on tulossa: {renovation.lower()}" + (f", ajankohta {timing}" if timing else "") + "."
-    steps = [
-        {"label": "Avaus", "text": opening},
-        {"label": "Miksi soitat", "text": reason, "quote": quote},
-        {"label": "Kysy vaihe", "text": "Missä vaiheessa hanke on? Onko hankesuunnitelma tehty, ja milloin asia on hallituksen tai yhtiökokouksen käsittelyssä?"},
-        {"label": "Kysy kilpailutus", "text": "Kuka hoitaa kilpailutuksen, ja miten tarjouspyynnön saa?"},
-        {"label": "Sovi jatko", "text": "Voinko lähettää referenssit sähköpostilla? Milloin on hyvä palata asiaan?"},
-    ]
-    return steps
 
 
 def record_call_outcome(

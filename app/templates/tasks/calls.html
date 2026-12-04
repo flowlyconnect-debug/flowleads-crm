@@ -53,16 +53,6 @@
         {% else %}
         <p class="call-card__nophone">Puhelinnumero puuttuu</p>
         {% endif %}
-        {% if row.script %}
-        <details class="call-card__script">
-          <summary>Soittorunko</summary>
-          <ol>
-            {% for step in row.script %}
-            <li><strong>{{ step.label }}:</strong> {{ step.text }}{% if step.quote %} <span class="call-card__quote">Lähteessä: ”{{ step.quote }}”</span>{% endif %}</li>
-            {% endfor %}
-          </ol>
-        </details>
-        {% endif %}
       </div>
       <form method="post" action="{{ url_for('tasks.call_outcome', task_id=task.id, **org_query) }}" class="call-card__form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

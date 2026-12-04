@@ -1,13 +1,11 @@
-"""Kohteet row (phone, source quote, size), the reason asked after hiding, the
-digest email's list of new targets and the call script built from the target."""
+"""Kohteet row (phone, source quote, size), the reason asked after hiding and
+the digest email's list of new targets."""
 
 from datetime import timedelta
 
 from app.extensions import db
 from app.listings import target_services as targets
 from app.listings.models import HousingCompany, ListingMatch
-from app.tasks import call_list as calls
-from app.tasks.models import Task
 from tests.test_targets import NOW, _listing, _login, _match_ids, _org, _profile
 
 
@@ -152,56 +150,3 @@ def test_digest_email_escapes_names(app, monkeypatch):
         assert targets.send_target_digests(now=NOW + timedelta(minutes=5)) == 1
     assert "<b>Lihava</b>" not in sent[0].html and "&lt;b&gt;Lihava&lt;/b&gt;" in sent[0].html
     assert "Uudet kohteet" in sent[0].html
-
-
-# --- call script ---------------------------------------------------------------
-
-
-def _call_rows(org, user):
-    result = targets.transfer_targets(org.id, _match_ids(org), assigned_to=user.id)
-    calls.prepare_call_tasks(org.id, result["lead_ids"], user_id=user.id)
-    db.session.commit()
-    return [calls.call_row(task) for task in Task.query.filter_by(organization_id=org.id, type="call").all()]
-
-
-def test_call_script_is_built_from_the_target(app):
-    with app.app_context():
-        org, user = _org("script", role="admin")
-        _profile(org)
-        _listing(
-            1,
-            taloyhtio="As Oy Soittokoe",
-            isannoitsija_puh="040 000 0202",
-            tulevat_remontit="Lukitusjärjestelmän uusiminen on hyväksytty yhtiökokouksessa 2026.",
-        )
-        rows = _call_rows(org, user)
-        assert len(rows) == 1
-        script = rows[0]["script"]
-        text = " ".join(step["text"] for step in script)
-        assert "As Oy Soittokoe" in text
-        assert "lukkoremontti" in text.lower() and "2027" in text
-        assert "asunnon myynti-ilmoituksesta" in text  # the caller can tell where the information is from
-        assert any(step.get("quote", "").startswith("Lukitusjärjestelmän uusiminen") for step in script)
-        assert "Flowly" not in text and "Teams" not in text
-
-
-def test_no_call_script_for_a_lead_that_is_not_from_targets(app):
-    from app.leads.models import Lead
-
-    with app.app_context():
-        org, _ = _org("scriptnone")
-        lead = Lead(organization_id=org.id, email="oma@example.com", company="Oma Liidi Oy", phone="040 1")
-        assert calls.call_script(lead, {}) == []
-        assert calls.call_script(None, {"remonttityyppi": "Putkiremontti"}) == []
-
-
-def test_call_list_page_shows_the_script(app, client):
-    with app.app_context():
-        org, user = _org("scriptpage", role="admin")
-        _profile(org)
-        _listing(1, taloyhtio="As Oy Sivukoe", isannoitsija_puh="040 000 0303")
-        _call_rows(org, user)
-        email = user.email
-    _login(client, email)
-    page = client.get("/tasks/calls").get_data(as_text=True)
-    assert "Soittorunko" in page and "Kysy vaihe" in page and "As Oy Sivukoe" in page

@@ -79,9 +79,8 @@ Full design: `docs/ARKKITEHTUURI_KOHDEKATALOGI.md`. In short:
   an email are skipped and reported).
   The same transfer can put the new leads on the **Soittolista** (`/tasks/calls`, `app/tasks/call_list.py`):
   open tasks of type `call`, the lead's automatic "Ota yhteyttä" task becomes the call; one-click outcomes
-  (`record_call_outcome`) log a `call` activity and move the task on. Each call from Kohteet has a **Soittorunko**
-  (`call_list.call_script`, built from the lead's catalogue metadata: housing company, renovation, timing, source
-  quote; no AI). Tests: `tests/test_call_list.py`.
+  (`record_call_outcome`) log a `call` activity and move the task on. Tests: `tests/test_call_list.py`.
+  No call script on the list: the customers are sales professionals (user decision 12/2026).
 - Read models over what an organization already sees (`app/listings/insight_services.py`,
   `insight_routes.py`): **Isännöitsijät** (`/managers`) and the **taloyhtiökortti**
   (`/housing-companies/<listing_id>`, opened from a target name, a manager page or a lead; no nav item).
