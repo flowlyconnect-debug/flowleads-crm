@@ -828,7 +828,24 @@ def target_row(
         "fit_reasons": fit[1] if fit else [],
         "pts": pts_strip(renovations),
         "why": why_line(renovations, contact),
+        # the source's own words behind the main renovation, shown on the row
+        "evidence": _evidence_line(renovation),
+        "apartments": getattr(getattr(listing, "housing", None), "apartments", None),
     }
+
+
+_EVIDENCE_MAX = 140
+
+
+def _evidence_line(renovation) -> str:
+    """The start of the quote the renovation was read from. Register
+    estimates have no quote: their "evidence" is our own description."""
+    if renovation is None or getattr(renovation, "is_estimate", False):
+        return ""
+    text = " ".join((getattr(renovation, "evidence", None) or "").split())
+    if len(text) > _EVIDENCE_MAX:
+        text = text[: _EVIDENCE_MAX - 1].rsplit(" ", 1)[0] + "…"
+    return text
 
 
 _WHY_STAGE = {"decided": "päätetty", "planned": "suunnitteilla", "need": "tarve"}
@@ -1102,6 +1119,7 @@ def _set_status(organization_id: int, match_ids, *, from_status: str, to_status:
             if item.status == from_status:
                 item.status = to_status
                 item.dismissed_at = now if to_status == "dismissed" else None
+                item.dismiss_reason = None  # asked again after each hiding
     db.session.commit()
     if changed and to_status == "dismissed":
         release_targets(organization_id, now=now)  # room for the next ones
@@ -1119,6 +1137,47 @@ def restore_targets(organization_id: int, match_ids) -> int:
     return _set_status(organization_id, match_ids, from_status="dismissed", to_status="pending")
 
 
+# Why a target was hidden: asked with one tap after hiding, never required.
+DISMISS_REASONS: dict[str, str] = {
+    "too_small": "Liian pieni kohde",
+    "wrong_area": "Väärä alue",
+    "wrong_renovation": "Ei meidän urakkaamme",
+    "already_customer": "Jo asiakas tai tarjottu",
+    "too_late": "Liian myöhässä",
+    "bad_data": "Tieto on väärin",
+}
+
+
+def set_dismiss_reason(organization_id: int, match_ids, reason: str) -> int:
+    """Store why the given hidden targets were hidden (the whole housing
+    company, like the hiding itself). Returns the number of targets."""
+    if reason not in DISMISS_REASONS:
+        return 0
+    changed = 0
+    for match in _own_matches(organization_id, match_ids, ("dismissed",)):
+        changed += 1
+        for item in [match, *_siblings(match)]:
+            if item.status == "dismissed":
+                item.dismiss_reason = reason
+    db.session.commit()
+    return changed
+
+
+def dismiss_reason_counts(organization_id: int) -> dict[str, int]:
+    """How many hidden housing companies have each reason (for the hidden tab)."""
+    rows = (
+        db.session.query(ListingMatch.dismiss_reason, func.count(func.distinct(ListingMatch.listing_id)))
+        .filter(
+            ListingMatch.organization_id == organization_id,
+            ListingMatch.status == "dismissed",
+            ListingMatch.dismiss_reason.isnot(None),
+        )
+        .group_by(ListingMatch.dismiss_reason)
+        .all()
+    )
+    return {reason: count for reason, count in rows}
+
+
 # --- daily digest of new targets ---------------------------------------------
 
 
@@ -1133,6 +1192,34 @@ def count_new_targets(organization_id: int, since: datetime) -> int:
         .scalar()
         or 0
     )
+
+
+DIGEST_TOP = 5
+
+
+def new_target_rows(organization_id: int, since: datetime, limit: int = DIGEST_TOP) -> list[dict]:
+    """The best of the targets that became visible after `since`, one row per
+    housing company, as Kohteet rows (for the digest email)."""
+    matches = (
+        ListingMatch.query.filter(
+            ListingMatch.id.in_(_visible_match_ids(organization_id, "pending", segment="main")),
+            ListingMatch.released_at > since,
+        )
+        .order_by(ListingMatch.score.is_(None), ListingMatch.score.desc(), ListingMatch.id.asc())
+        .limit(limit * 6)
+        .all()
+    )
+    seen: set = set()
+    picked = []
+    for match in matches:
+        group = company_group(match.listing)
+        if group in seen:
+            continue
+        seen.add(group)
+        picked.append(match)
+        if len(picked) >= limit:
+            break
+    return target_rows(organization_id, picked, organization_wanted_types(organization_id), with_fit=False)
 
 
 def send_target_digests(*, now: datetime | None = None) -> int:
@@ -1183,18 +1270,27 @@ def send_target_digests(*, now: datetime | None = None) -> int:
                 message=message,
                 link="/targets",
             )
+        try:
+            top = new_target_rows(organization.id, since)
+        except Exception:  # the list is an extra: the count still goes out
+            current_app.logger.exception("Target digest list failed for org %s", organization.id)
+            db.session.rollback()
+            top = []
         settings.targets_digest_sent_at = now
         db.session.commit()
         notified += 1
         try:
-            _email_target_digest(current_app, organization, users, title, message)
+            _email_target_digest(current_app, organization, users, title, message, top, new_count)
         except Exception:  # an email problem must not stop the other organizations
             current_app.logger.exception("Target digest email failed for org %s", organization.id)
     return notified
 
 
-def _email_target_digest(app, organization, users, title: str, message: str) -> None:
+def _email_target_digest(app, organization, users, title: str, message: str, rows=(), new_count: int = 0) -> None:
+    """The count and, under it, the best new targets by name with the reason
+    each is on the list. No contact details: those stay behind the login."""
     from flask_mail import Message
+    from markupsafe import escape
 
     from app.email.services import send_system_message
 
@@ -1203,10 +1299,29 @@ def _email_target_digest(app, organization, users, title: str, message: str) -> 
     recipients = [user.email for user in users if user.email]
     if not recipients:
         return
+    rows = list(rows)
+    items_html = ""
+    items_text = ""
+    if rows:
+        heading = "Uudet kohteet" if len(rows) >= new_count else f"{len(rows)} parasta uutta kohdetta"
+        items_html = f"<p style='margin:16px 0 6px;font-weight:600;'>{heading}</p><ol style='margin:0;padding-left:20px;'>"
+        items_text = f"\n\n{heading}:\n"
+        for index, row in enumerate(rows, start=1):
+            place = row.get("location") or ""
+            why = row.get("why") or ""
+            items_html += (
+                f"<li style='margin:0 0 10px;'><strong>{escape(row['title'])}</strong>"
+                + (f" <span style='color:#6B7280;'>{escape(place)}</span>" if place else "")
+                + (f"<br>{escape(why)}" if why else "")
+                + "</li>"
+            )
+            items_text += f"{index}. {row['title']}" + (f", {place}" if place else "") + (f"\n   {why}" if why else "") + "\n"
+        items_html += "</ol>"
     html = (
         "<div style='font-family:Inter,Arial,sans-serif;color:#111827;'>"
         f"<h2 style='margin:0 0 8px;'>{title}</h2>"
         f"<p>{message}</p>"
+        f"{items_html}"
         f"<p style='margin:20px 0;'><a href='{link}' style='background:#6846DC;color:#fff;"
         "padding:10px 18px;border-radius:6px;text-decoration:none;'>Avaa Kohteet</a></p>"
         "<p style='color:#6B7280;font-size:12px;'>Saat tämän viestin, koska organisaatiollasi on "
@@ -1218,7 +1333,7 @@ def _email_target_digest(app, organization, users, title: str, message: str) -> 
             subject=f"FlowLeads: {title} ({organization.name})",
             recipients=recipients,
             html=html,
-            body=f"{message}\n\nAvaa Kohteet: {link}",
+            body=f"{message}{items_text}\n\nAvaa Kohteet: {link}",
         )
     )
 

@@ -228,6 +228,24 @@
     </div>
     {% endif %}
 
+    {% if just_dismissed %}
+    {# Asked once, right after hiding: the reason teaches the Sopivuus and shows where the data is wrong. #}
+    <form method="post" class="targets-reason" action="{{ url_for('targets.dismiss_reason', **org_query) }}" role="group" aria-label="Piilotuksen syy">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if tab != 'available' %}<input type="hidden" name="tab" value="{{ tab }}">{% endif %}
+      {% if search %}<input type="hidden" name="search" value="{{ search }}">{% endif %}
+      {% if profile_id %}<input type="hidden" name="profile_id" value="{{ profile_id }}">{% endif %}
+      {% for key, value in filters.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+      {% for match_id in just_dismissed %}<input type="hidden" name="match_ids" value="{{ match_id }}">{% endfor %}
+      <span class="targets-reason__ask">Miksi piilotit? <span class="targets-reason__hint">Vapaaehtoinen, auttaa näyttämään sopivampia kohteita.</span></span>
+      <span class="targets-reason__options">
+        {% for key, label in dismiss_reasons.items() %}
+        <button type="submit" name="reason" value="{{ key }}" class="btn btn-secondary btn-sm">{{ label }}</button>
+        {% endfor %}
+      </span>
+    </form>
+    {% endif %}
+
     {% if not rows %}
     <div class="targets-empty">
       {% if filtered %}
@@ -313,7 +331,8 @@
           <div class="target-row__main">
             <span class="target-row__name"><a href="{{ url_for('insights.company_card', listing_id=listing.id, **org_query) }}" title="Avaa taloyhtiön tiedot">{{ row.title }}</a>{% if row.match.id in new_ids %} <span class="target-row__new badge-new">uusi</span>{% endif %}{% if row.estimate %} <span class="target-row__estimate" title="Arvio julkisista rekistereistä (rakennusvuosi, lämmitys, luvat), ei ilmoituksesta tai taloyhtiöltä saatu tieto. Tarkista ennen tarjousta.">ennuste</span>{% endif %}</span>
             {% if row.why %}<span class="target-row__why">{{ row.why }}</span>{% endif %}
-            <span class="target-row__meta">{{ [row.location, [listing.building_type|lower if listing.building_type else none, listing.build_year]|select|join(' ')]|select|join(' · ') }}{% if row.signal_count > 1 %} · <a class="target-row__signals" href="{{ url_for('insights.company_card', listing_id=listing.id, **org_query) }}" title="Saman taloyhtiön ilmoitukset ja lähteet koottuna yhteen">{{ row.signal_count }} {{ 'rakennusta' if row.all_estimates else 'ilmoitusta' }} samasta taloyhtiöstä</a>{% endif %}</span>
+            {% if row.evidence %}<span class="target-row__evidence" title="Lainaus lähteestä, johon remonttitieto perustuu">”{{ row.evidence }}”</span>{% endif %}
+            <span class="target-row__meta">{{ [row.location, [listing.building_type|lower if listing.building_type else none, listing.build_year]|select|join(' '), (row.apartments ~ ' asuntoa') if row.apartments else none, ('piilotettu: ' ~ dismiss_reasons[row.match.dismiss_reason]|lower) if is_hidden_tab and row.match.dismiss_reason in dismiss_reasons else none]|select|join(' · ') }}{% if row.signal_count > 1 %} · <a class="target-row__signals" href="{{ url_for('insights.company_card', listing_id=listing.id, **org_query) }}" title="Saman taloyhtiön ilmoitukset ja lähteet koottuna yhteen">{{ row.signal_count }} {{ 'rakennusta' if row.all_estimates else 'ilmoitusta' }} samasta taloyhtiöstä</a>{% endif %}</span>
           </div>
           <div class="target-row__pts">{{ pts_cells(row.pts) }}</div>
           <div class="target-row__who">
@@ -321,6 +340,7 @@
             {% if contact.isannoitsija %}<a class="target-row__company" href="{{ url_for('insights.manager_detail', name=contact.isannoitsija, **org_query) }}" title="Avaa isännöitsijän kaikki kohteet">{{ contact.isannoitsija }}</a>
             {% elif contact.contact_status in ('pending', 'processing') %}<span class="target-row__wait">isännöitsijä haussa</span>
             {% else %}<span class="target-row__wait">isännöitsijää ei löytynyt</span>{% endif %}
+            {% if contact.isannoitsija_puh %}<a class="target-row__phone mono" href="tel:{{ contact.isannoitsija_puh|replace(' ', '') }}" title="Soita isännöitsijälle">{{ contact.isannoitsija_puh }}</a>{% endif %}
           </div>
           <div class="target-row__fit">
             <details class="target-score target-score--{{ row.score_level }}">

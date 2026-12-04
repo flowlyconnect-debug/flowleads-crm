@@ -239,6 +239,8 @@ class ListingMatch(db.Model):
     # target_services.release_targets.
     released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     dismissed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # why the customer hid the target (target_services.DISMISS_REASONS); optional
+    dismiss_reason: Mapped[str | None] = mapped_column(String(30), nullable=True)
     # 0-100, app/listings/housing.py::score_target over the housing company's
     # listings; refreshed by the scheduler (timing and freshness drift)
     score: Mapped[int | None] = mapped_column(Integer, nullable=True)
