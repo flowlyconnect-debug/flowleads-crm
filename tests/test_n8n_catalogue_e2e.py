@@ -290,3 +290,49 @@ def test_enricher_stops_without_marking_listings_when_both_sources_block(live_cr
     with app.app_context():
         listing = db.session.get(Listing, listing_id)
         assert listing.contact_status != "not_found"  # handed out again after the claim timeout
+
+
+def test_enricher_saves_nothing_when_the_ai_call_fails(live_crm, tmp_path):
+    """12/2026 the Claude call answered "Bad request" and the old chain saved the phone number
+    a regex had scraped from the directory page instead. Now: status failed, nothing saved."""
+    app, base = live_crm
+    from app.extensions import db
+    from app.listings.models import Listing
+
+    listing_id = _pending_contact_listing(app)
+    _run("flowleads-enricher.json", base, tmp_path, env={"MOCK_AI_ERROR": "1"})
+    with app.app_context():
+        listing = db.session.get(Listing, listing_id)
+        assert listing.contact_status == "pending"  # failed -> tried again later
+        assert listing.contact_attempts == 1
+        assert not listing.isannoitsija_puh and not listing.isannoitsija_website
+
+
+def test_enricher_never_saves_the_directorys_own_phone_number(live_crm, tmp_path):
+    app, base = live_crm
+    from app.extensions import db
+    from app.listings.models import Listing
+
+    listing_id = _pending_contact_listing(app)
+    _run("flowleads-enricher.json", base, tmp_path, env={"MOCK_AI_DIRECTORY_PHONE": "1"})
+    with app.app_context():
+        listing = db.session.get(Listing, listing_id)
+        assert listing.contact_status == "not_found"
+        assert not listing.isannoitsija_puh
+
+
+def test_enricher_stops_when_finder_blocks_and_asiakastieto_is_not_rendered(live_crm, tmp_path):
+    """Production 12/2026: Finder = AWS WAF, Asiakastieto search = Angular shell with
+    {{ template }} links and the site's own phone numbers. Nothing may be saved."""
+    app, base = live_crm
+    from app.extensions import db
+    from app.listings.models import Listing
+
+    listing_id = _pending_contact_listing(app)
+    run = _run("flowleads-enricher.json", base, tmp_path,
+               env={"MOCK_FINDER_BLOCKED": "1", "MOCK_ASIAKASTIETO_SPA": "1"}, expect_ok=False)
+    assert "bottisuojaus" in run["error"]
+    with app.app_context():
+        listing = db.session.get(Listing, listing_id)
+        assert listing.contact_status == "processing"  # handed out again after the claim timeout
+        assert not listing.isannoitsija_puh and not listing.isannoitsija_website

@@ -174,8 +174,9 @@ async function execNode(name, input, prevNode) {
         for (const a of node.parameters.assignments.assignments) json[a.name] = evalExpr(a.value, it, prevNode);
         return mkItem(json, { ...it.lineage });
       })];
-    } else if (t === 'code') outputs = await runCode(node, input);
-    else if (t === 'wait') outputs = [input];
+    } else if (t === 'code') {
+      outputs = await runCode(node, input);
+    } else if (t === 'wait') outputs = [input];
     else if (t === 'if') {
       const yes = [], no = [];
       for (const it of input) (evalIf(node, it, prevNode) ? yes : no).push(it);
@@ -226,6 +227,17 @@ async function execNode(name, input, prevNode) {
         const model = Object.entries(wf.connections).find(([, spec]) =>
           (spec.ai_languageModel || []).some(outs => outs.some(o => o.node === name)));
         if (!model) throw new Error('agent has no chat model connected');
+        const modelNode = wf.nodes.find(n => n.name === model[0]);
+        const opts = (modelNode.parameters && modelNode.parameters.options) || {};
+        let error = null;
+        // Claude 5 models answer 400 to non-default sampling params (n8n shows "Bad request")
+        if (['temperature', 'topP', 'topK'].some(k => k in opts)) error = 'Bad request - please check your parameters';
+        else if (process.env.MOCK_AI_ERROR) error = 'Bad request - please check your parameters';
+        if (error) {
+          if (node.onError !== 'continueRegularOutput') throw new Error(error);
+          out.push(mkItem({ error }, { ...it.lineage }));
+          continue;
+        }
         out.push(mkItem({ output: mocks.openai(values, node.name) }, { ...it.lineage }));
       }
       outputs = [out];

@@ -70,6 +70,12 @@ exports.http = ({ url }) => {
     return { status: 200, text: 'Avaimeton Isännöinti Oy Puhelin 040 999 8888 www https://avaimeton-isannointi.fi' };
   }
   if (u.hostname === 'www.asiakastieto.fi') {
+    if (u.pathname.startsWith('/yritykset/haku') && process.env.MOCK_ASIAKASTIETO_SPA) {
+      // what n8n Cloud got in 12/2026: the Angular shell, results not rendered, the site's own numbers
+      return { status: 200, text:
+        '<a href="/yritykset/{{product.formattedCompanyCoutryCode}}/{{product.normalizedCompanyName}}/{{product.businessId}}/osta-lisaa">x</a>' +
+        ' Asiakaspalvelu 010 270 7200 <a href="https://lwadm.com/lw/pbjs?pid=x">ad</a>' };
+    }
     if (u.pathname.startsWith('/yritykset/haku')) {
       return { status: 200, text: '<a href="/yritykset/fi/avaimeton-isannointi-oy/12345678/yleiskuva">x</a>' };
     }
@@ -103,7 +109,7 @@ exports.openai = (values, nodeName) => {
     return JSON.stringify({
       fallback_isannoitsija: '',
       fallback_isannointiyhtio: 'Avaimeton Isännöinti Oy',
-      fallback_in_puh: '040 999 8888',
+      fallback_in_puh: process.env.MOCK_AI_DIRECTORY_PHONE ? '010 270 7200' : '040 999 8888',
       fallback_in_email: '',
       fallback_source: 'finder',
       fallback_confidence: 70,

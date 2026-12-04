@@ -85,7 +85,8 @@ def claude_agent(name, pos, *, user_expr, system_expr=None, max_tokens=4096):
         "@n8n/n8n-nodes-langchain.lmChatAnthropic",
         {
             "model": {"__rl": True, "mode": "id", "value": CLAUDE_MODEL},
-            "options": {"maxTokensToSample": max_tokens, "temperature": 0},
+            # No temperature/top_p/top_k: Claude 5 models answer 400 to non-default values.
+            "options": {"maxTokensToSample": max_tokens},
         },
         [pos[0], pos[1] + 220],
         1.3,
@@ -697,6 +698,9 @@ _BLOCK_PATCHES = {
         ("const finderRaw = asText(", "const finderRaw = current.finderCompanyUrl === '' ? '' : asText("),
     ],
     "PARSE – Extract Asiakastieto Company URL": [
+        # the search page is an Angular app: skip unrendered {{ template }} links
+        ('  if (!u.includes("/yritykset/")) return false;',
+         '  if (!u.includes("/yritykset/")) return false;\n  if (/[{}]|%7b|%7d/i.test(u)) return false;'),
         ("const noResults =", "const asiakastietoBlocked = " + BLOCK_RE_JS + ".test(html);\nconst noResults = !asiakastietoBlocked && ("),
         ("/Ei hakutuloksia/i.test(html);", "/Ei hakutuloksia/i.test(html));"),
         ("asiakastietoNoResults: true,", "asiakastietoNoResults: true,\n      asiakastietoBlocked,"),
@@ -744,7 +748,7 @@ return { json: {
     for name in FALLBACK_CHAIN:
         if name == "AI – Extract Fallback Contact Info":
             prompt = lib[name]["parameters"]["responses"]["values"][0]["content"]
-            agent, model = claude_agent(name, [x, 200], user_expr=prompt, max_tokens=1024)
+            agent, model = claude_agent(name, [x, 200], user_expr=prompt, max_tokens=4096)
             nodes += [agent, model]
             connect_model(c, model, agent)
         elif name == "PARSE – Normalize Fallback Contact Data":
@@ -759,6 +763,15 @@ return { json: {
                 "  .trim();\n\nlet parsed = {};",
                 "  .trim();\n{\n  const j0 = cleaned.indexOf('{'), j1 = cleaned.lastIndexOf('}');\n"
                 "  if (j0 >= 0 && j1 > j0) cleaned = cleaned.slice(j0, j1 + 1);\n}\n\nlet parsed = {};",
+            )
+            # tell Build Contacts Body that the AI gave no answer (error item or no JSON)
+            old = "    fallback_has_any: !!fallbackPhone || !!fallbackEmail\n"
+            assert n["parameters"]["jsCode"].count(old) == 1, "fallback parser output changed"
+            n["parameters"]["jsCode"] = n["parameters"]["jsCode"].replace(
+                old,
+                "    fallback_has_any: !!fallbackPhone || !!fallbackEmail,\n"
+                "    fallback_ai_error: !!(parsed.parse_error || input.error),\n"
+                "    fallback_ai_error_message: input.error ? String(input.error.message || input.error) : ''\n",
             )
             nodes.append(n)
         elif name in _BLOCK_PATCHES:
@@ -779,25 +792,45 @@ return { json: {
 const listing = $('LOOP – Listings').first().json;
 const j = $input.first()?.json || {};
 const s = v => (v === undefined || v === null) ? '' : String(v).trim();
-const flag = (node, key) => {
+const out = node => {
   try {
     const o = $(node).first().json;
-    return o.ID === String(listing.listing_id) && o[key] === true;
-  } catch (e) { return false; }
+    return o.ID === String(listing.listing_id) ? o : null;
+  } catch (e) { return null; }
 };
-if (flag('PARSE – Extract Finder Company URL', 'finderBlocked')
-    && flag('PARSE – Extract Asiakastieto Company URL', 'asiakastietoBlocked')) {
-  // Not "not found": both sources answered with a bot-protection page. Stop here; the
-  // CRM hands the claimed listings out again after LISTING_CLAIM_TIMEOUT_MINUTES.
-  throw new Error('Finder ja Asiakastieto estävät n8n:n pyynnöt (bottisuojaus). Ajo pysäytetty, kohteita ei merkitty.');
+const finder = out('PARSE – Extract Finder Company URL');
+const at = out('PARSE – Extract Asiakastieto Company URL');
+// Asiakastieto's search page renders its results in the browser (Angular): a page without a
+// company link and without its "no results" text was not searched, it just was not rendered.
+const atUnusable = at && (at.asiakastietoBlocked === true
+  || (!at.asiakastietoLinkFound && at.asiakastietoNoResults !== true));
+if (finder && finder.finderBlocked === true && atUnusable) {
+  // Not "not found": neither source could actually be searched. Stop here; the CRM hands
+  // the claimed listings out again after LISTING_CLAIM_TIMEOUT_MINUTES.
+  throw new Error('Finder ja Asiakastieto estävät n8n:n pyynnöt (bottisuojaus) tai eivät palauta hakutuloksia. Ajo pysäytetty, kohteita ei merkitty.');
 }
-const phone = s(j.fallback_in_puh) || s(j.fallbackPrimaryPhone);
-const email = s(j.fallback_in_email);
-const website = s(j.fallbackPrimaryWebsite);
+// The AI call failed or answered something that is not JSON: try again later (the CRM
+// counts the attempt), never report a result.
+if (j.fallback_ai_error) {
+  return [{ json: { listing_id: listing.listing_id, crm_base_url: listing.crm_base_url, n8n_secret: listing.n8n_secret,
+    body: { status: 'failed', error: 'AI-vastausta ei saatu: ' + (s(j.fallback_ai_error_message) || 'ei JSONia').slice(0, 300) } } }];
+}
+// Phone numbers of the directories themselves (page header/footer), never a manager's.
+const DIRECTORY_PHONES = ['0102707200', '0102707300', '005099453'];
+const digits = v => s(v).replace(/\\D/g, '').replace(/^358/, '0');
+const isDirectoryPhone = v => DIRECTORY_PHONES.includes(digits(v));
+const DIRECTORY_EMAIL = /@(asiakastieto|finder|enento|vainu|kauppalehti)\\./i;
+// Only what the AI read from the company pages. The regex candidates (fallbackPrimaryPhone,
+// fallbackPrimaryWebsite) are scraped from the whole page and include the directory's own
+// numbers and ad links: they are never saved.
+let phone = s(j.fallback_in_puh);
+if (isDirectoryPhone(phone)) phone = '';
+let email = s(j.fallback_in_email);
+if (DIRECTORY_EMAIL.test(email)) email = '';
 const name = s(j.fallback_isannointiyhtio) || s(j.fallback_isannoitsija);
 const found = !!(phone || email);
 const body = found
-  ? { status: 'done', isannoitsija: name, phone, email, website, source: s(j.fallback_source) || s(j.fallbackSourceHint) || 'fallback' }
+  ? { status: 'done', isannoitsija: name, phone, email, source: s(j.fallback_source) || s(j.fallbackSourceHint) || 'fallback' }
   : { status: 'not_found' };
 return [{ json: { listing_id: listing.listing_id, crm_base_url: listing.crm_base_url, n8n_secret: listing.n8n_secret, body } }];
 """,
