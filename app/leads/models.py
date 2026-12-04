@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from decimal import Decimal
 
@@ -26,6 +26,8 @@ LEAD_SOURCES = ("n8n", "manual", "import", "webform", "oikotie")
 GDPR_CONSENT_SOURCES = ("api", "form", "manual")
 GDPR_LEGAL_BASES = ("consent", "legitimate_interest", "contract")
 AI_ENRICHMENT_STATUSES = ("pending", "processing", "completed", "failed", "disabled")
+# After this long a pending/processing enrichment is shown as stalled (retryable).
+AI_ENRICHMENT_STALL_MINUTES = 15
 ACTIVITY_TYPES = (
     "note",
     "email_sent",
@@ -267,6 +269,58 @@ class Lead(db.Model):
         if self.phone:
             return self.phone
         return f"Lead #{self.id}"
+
+    def _meta(self, key: str) -> str:
+        """A catalogue fact of the lead. The API stores a lead's `metadata`
+        (app/api/services.py::_apply_metadata) in ai_contact_info."""
+        meta = self.ai_contact_info if isinstance(self.ai_contact_info, dict) else {}
+        value = meta.get(key)
+        return str(value).strip() if value not in (None, "") else ""
+
+    @property
+    def ai_enrichment_stalled(self) -> bool:
+        """Pending/processing for too long. The enrichment queue lives in
+        memory, so a restart or a lead created in another process (scheduler)
+        leaves the status waiting forever; the UI must not spin endlessly."""
+        if self.ai_enrichment_status not in ("pending", "processing"):
+            return False
+        ref = self.updated_at or self.created_at
+        if ref is None:
+            return False
+        if ref.tzinfo is None:
+            ref = ref.replace(tzinfo=timezone.utc)
+        return datetime.now(timezone.utc) - ref > timedelta(minutes=AI_ENRICHMENT_STALL_MINUTES)
+
+    @property
+    def housing_company(self) -> str:
+        """Taloyhtiö of a catalogue lead ('' for other leads)."""
+        return self._meta("taloyhtio")
+
+    @property
+    def renovation_label(self) -> str:
+        """'Putkiremontti 2026' for a catalogue lead, '' otherwise."""
+        return " ".join(p for p in (self._meta("remonttityyppi"), self._meta("remontin_ajankohta")) if p)
+
+    @property
+    def target_name(self) -> str:
+        """What the lead is about, for lists and headings. A catalogue lead is
+        one housing company's renovation, so it is named after the taloyhtiö,
+        not after the property manager (one manager serves dozens of them)."""
+        housing = self.housing_company
+        if housing:
+            renovation = self.renovation_label
+            return f"{housing} – {renovation}" if renovation else housing
+        return self.company or self.display_name
+
+    @property
+    def contact_label(self) -> str:
+        """Who to contact, shown under target_name ('' if it would repeat it)."""
+        if self.housing_company:
+            person = " ".join(p for p in (self.first_name, self.last_name) if p)
+            parts = [p for p in (person, self.company) if p]
+            return " · ".join(parts)
+        name = self.display_name
+        return name if self.company and name != self.company else ""
 
     @property
     def days_in_current_stage(self) -> int:

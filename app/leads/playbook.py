@@ -99,19 +99,19 @@ def _resolve_industry(lead: Lead, organization_id: int) -> str:
     settings = OrgLeadSettings.query.filter_by(organization_id=organization_id).first()
     if settings and settings.default_industry:
         return settings.default_industry
-    return "AI-automaatio"
+    return ""
 
 
 def _industry_question(industry: str) -> str:
     for key, question in INDUSTRY_QUESTIONS.items():
-        if key.lower() in industry.lower():
+        if industry and key.lower() in industry.lower():
             return question
-    return "digitalisaatio ja prosessien tehostaminen"
+    return "jokin korjaus- tai kehityshanke"
 
 
 def _shorten_summary(summary: str | None, max_len: int = 120) -> str:
     if not summary:
-        return "yrityksenne profiili sopii hyvin palveluihimme"
+        return ""
     text = summary.strip()
     match = re.match(r"^(.+?[.!?])(?:\s|$)", text)
     sentence = match.group(1) if match else text
@@ -120,14 +120,41 @@ def _shorten_summary(summary: str | None, max_len: int = 120) -> str:
     return sentence
 
 
-def _recommendation_email_phrase(recommendation: str | None, score: int | None) -> str:
-    if recommendation == "Lähetä tarjous":
-        return "lähettämään teille räätälöidyn tarjouksen"
-    if recommendation and "yhteyttä" in recommendation.lower():
-        return "pitämään yhteyttä ja kuulemaan ajankohtaisista tarpeistanne"
-    if score is not None and score >= 70:
-        return "tehostamaan myynti- ja markkinointiprosessejaan"
-    return "hyödyntämään AI-automaatiota arjessa"
+# Renovation type -> how it reads after "taloyhtiössä on suunnitteilla ...".
+_RENOVATION_PHRASES = {
+    "Lukkoremontti / kulunvalvonta": "lukkoremontti tai kulunvalvonnan uusiminen",
+    "Vesikalusteiden uusiminen / korjaaminen": "vesikalusteiden uusiminen tai korjaaminen",
+    "Lämpöjohtoverkoston vianetsintä / tasapainotus": "lämpöjohtoverkoston vianetsintä tai tasapainotus",
+    "Sähkö- ja tietoliikennejärjestelmät": "sähkö- ja tietoliikennejärjestelmien uusiminen",
+    "Huoneistoremontit": "huoneistoremontteja",
+    "Muu remontti": "korjaushanke",
+}
+
+
+def _renovation_context(lead: Lead) -> dict[str, str]:
+    """Catalogue facts of the lead (empty strings when unknown)."""
+    rtype = lead._meta("remonttityyppi")
+    phrase = _RENOVATION_PHRASES.get(rtype, rtype.lower()) if rtype else "korjaushanke"
+    timing = lead._meta("remontin_ajankohta")
+    place = ", ".join(p for p in (lead._meta("osoite"), lead._meta("kaupunki")) if p)
+    return {
+        "housing": lead.housing_company,
+        "type": rtype,
+        "phrase": phrase,
+        "timing": timing,
+        "place": place,
+    }
+
+
+def _greeting(lead: Lead) -> str:
+    first_name = (lead.first_name or "").strip()
+    return f"Hei {first_name}," if first_name else "Hei,"
+
+
+def _introduction(sender_name: str, sender_company: str) -> str:
+    if sender_company and sender_company != sender_name:
+        return f"Olen {sender_name} yrityksestä {sender_company}."
+    return f"Olen {sender_name}."
 
 
 def _attach_ai_recommendation(lead: Lead, organization_id: int, now: datetime) -> str | None:
@@ -183,18 +210,42 @@ def build_email_template(
     sender_name: str,
     industry: str,
     recommendation: str | None,
+    sender_company: str = "",
 ) -> dict[str, str]:
-    first_name = (lead.first_name or "Hei").strip()
-    company = (lead.company or "yrityksenne").strip()
-    subject = f"Yhteistyömahdollisuus — {company}"
-    hook = _recommendation_email_phrase(recommendation, lead.score)
+    """First email to the lead. For a catalogue lead it is about the housing
+    company's upcoming renovation; it never names Flowly or FlowLeads, because
+    the customer's salesperson sends it in their own company's name."""
+    intro = _introduction(sender_name, sender_company)
+    signature = "\n".join(p for p in (sender_name, sender_company if sender_company != sender_name else "") if p)
+    ctx = _renovation_context(lead)
+    if ctx["housing"]:
+        timing = f" (arvioitu ajankohta {ctx['timing']})" if ctx["timing"] else ""
+        place = f", {ctx['place']}" if ctx["place"] else ""
+        subject = f"{ctx['type'] or 'Korjaushanke'} – {ctx['housing']}"
+        body = (
+            f"{_greeting(lead)}\n\n"
+            f"{intro} Saimme tiedon, että taloyhtiössä {ctx['housing']}{place} on suunnitteilla "
+            f"{ctx['phrase']}{timing}.\n\n"
+            "Toteutamme taloyhtiöiden korjaushankkeita ja autamme mielellämme jo suunnitteluvaiheessa: "
+            "kustannusarvio, aikataulu ja toteutustapa asukkaiden kannalta.\n\n"
+            "Missä vaiheessa hanke on tällä hetkellä? Voisimmeko sopia lyhyen puhelun, tai voimmeko "
+            "lähettää referenssimme hallituksen käyttöön?\n\n"
+            f"Ystävällisin terveisin,\n{signature}"
+        )
+        return {"subject": subject, "body": body}
+
+    company = (lead.company or "").strip()
+    subject = f"Yhteydenotto – {company}" if company else "Yhteydenotto"
+    if recommendation == "Lähetä tarjous":
+        ask = "Voimmeko lähettää teille tarjouksen?"
+    else:
+        ask = "Voisiko teillä olla hetki jutella tällä viikolla?"
+    about = f" Otan yhteyttä yrityksen {company} asiassa." if company else ""
     body = (
-        f"Hei {first_name},\n\n"
-        f"Olen {sender_name} Flowly Solutionsista. Olemme erikoistuneet {industry} "
-        f"ja autamme yrityksiä kuten {company} {hook}.\n\n"
-        f"Voisiko teillä olla hetki jutella tällä viikolla?\n\n"
-        f"Ystävällisin terveisin,\n"
-        f"{sender_name}"
+        f"{_greeting(lead)}\n\n"
+        f"{intro}{about}\n\n"
+        f"{ask}\n\n"
+        f"Ystävällisin terveisin,\n{signature}"
     )
     return {"subject": subject, "body": body}
 
@@ -206,19 +257,31 @@ def build_call_script(
     industry: str,
     ai_summary: str | None,
     recommendation: str | None,
+    sender_company: str = "",
 ) -> str:
-    first_name = (lead.first_name or "asiakas").strip()
-    company = (lead.company or "yritys").strip()
+    who = " ".join(p for p in (lead.first_name, lead.last_name) if p) or (lead.company or "").strip()
+    header = f"Soittoavaus ({who}):" if who else "Soittoavaus:"
+    intro = _introduction(sender_name, sender_company)
+    intro = intro[:1].lower() + intro[1:]  # follows "Hei, "
+    ctx = _renovation_context(lead)
+    if ctx["housing"]:
+        timing = f", ajankohdaksi on mainittu {ctx['timing']}" if ctx["timing"] else ""
+        return (
+            f"{header}\n\n"
+            f"1. Esittely: 'Hei, {intro} Soitan taloyhtiön {ctx['housing']} asiassa.'\n"
+            f"2. Avaus: 'Ymmärtääkseni taloyhtiössä on suunnitteilla {ctx['phrase']}{timing}.'\n"
+            "3. Kysymys: 'Missä vaiheessa hanke on? Onko kuntotutkimus tai hankesuunnittelu jo tehty, "
+            "ja milloin asiasta päätetään yhtiökokouksessa?'\n"
+            "4. Pyyntö: 'Saisinko lähettää referenssimme, ja voisimmeko esitellä toteutustapamme hallitukselle?'"
+        )
     summary_line = _shorten_summary(ai_summary)
     question = _industry_question(industry)
-    return (
-        f"Soittoavaus {first_name}:lle:\n\n"
-        f"1. Esittely: 'Hei, olen {sender_name} Flowlylta — soitan koska {company} "
-        f"nousi esiin hakuprofiilissamme.'\n"
-        f"2. Avaus: '{summary_line}'\n"
-        f"3. Kysymys: 'Onko {question} teillä ajankohtainen?'\n"
-        f"4. CTA: 'Voisiko varata 15 min Teams-palaverin tällä viikolla?'"
-    )
+    lines = [f"1. Esittely: 'Hei, {intro}'"]
+    if summary_line:
+        lines.append(f"{len(lines) + 1}. Avaus: '{summary_line}'")
+    lines.append(f"{len(lines) + 1}. Kysymys: 'Onko teillä ajankohtainen {question}?'")
+    lines.append(f"{len(lines) + 1}. Pyyntö: 'Voisimmeko sopia lyhyen tapaamisen tällä viikolla?'")
+    return f"{header}\n\n" + "\n".join(lines)
 
 
 def _sender_name(user: User | None) -> str:
@@ -230,21 +293,33 @@ def _sender_name(user: User | None) -> str:
     return user.email.split("@")[0]
 
 
+def _sender_company(user: User | None, organization_id: int) -> str:
+    from app.users.models import Organization
+
+    org = getattr(user, "organization", None) if user is not None else None
+    if org is None or org.id != organization_id:
+        org = db.session.get(Organization, organization_id)
+    return (org.name or "").strip() if org else ""
+
+
 def get_playbook_data(lead: Lead, organization_id: int, user: User | None = None) -> dict:
     now = datetime.now(timezone.utc)
     recommendation = _attach_ai_recommendation(lead, organization_id, now)
     rec_type = recommendation_type(recommendation)
     industry = _resolve_industry(lead, organization_id)
     sender = _sender_name(user)
+    sender_company = _sender_company(user, organization_id)
     email_template = build_email_template(
         lead,
         sender_name=sender,
+        sender_company=sender_company,
         industry=industry,
         recommendation=recommendation,
     )
     call_script = build_call_script(
         lead,
         sender_name=sender,
+        sender_company=sender_company,
         industry=industry,
         ai_summary=lead.ai_summary,
         recommendation=recommendation,

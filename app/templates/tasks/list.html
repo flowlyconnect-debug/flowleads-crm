@@ -35,7 +35,7 @@
         <input type="hidden" name="lead_id" id="lead-id-input">
         <datalist id="lead-options">
           {% for lead in leads %}
-          <option value="{{ lead.company or lead.display_name }}" data-lead-id="{{ lead.id }}"></option>
+          <option value="{{ lead.target_name }}" data-lead-id="{{ lead.id }}"></option>
           {% endfor %}
         </datalist>
       </label>
