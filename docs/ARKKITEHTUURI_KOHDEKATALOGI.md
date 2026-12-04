@@ -80,7 +80,7 @@ Katalogi ei ole sidottu Oikotiehen: kohteen voi tuoda mistä tahansa lähteestä
 
 1. `POST /analysis/claim {limit: 20}` lukitsee kohteet (`analysis_status=processing`). Uusimmat tulevat ensin,
    joten tuoreet kohteet ohittavat alkutäytön. Vastauksessa tulee myös `remonttityypit` (CRM:n lista on ainoa totuus).
-2. Per kohde: detaljisivu → teksti → **yksi AI-kutsu** (gpt-4.1-mini), joka palauttaa taloyhtiön,
+2. Per kohde: detaljisivu → teksti → **yksi AI-kutsu** (AI Agent + Claude Haiku 5.5), joka palauttaa taloyhtiön,
    isännöitsijän yhteystiedot ja **kaikki tulevat remontit luokiteltuna CRM:n remonttityyppeihin**
    (confidence 0–100, ajankohta, lainaus).
 3. `POST /<id>/analysis` tallentaa tuloksen. CRM hylkää tuntemattomat tyypit ja rajaa confidencen.
@@ -425,7 +425,7 @@ saaneille, uudelleenjulkaisu, ennuste-merkinnät Kohteissa, aikajanalla ja liidi
 - `tests/test_listing_import.py`: CSV- ja API-tuonti, liidit tuoduista kohteista, virherivit.
 - `tests/test_n8n_catalogue_e2e.py`: ajaa kolme generoitua n8n-workflowta node kerrallaan
   (`tests/n8n_sim/executor.js`, mini-n8n) oikeaa paikallista CRM-palvelinta vasten. Oikotie, Finder,
-  Asiakastieto ja OpenAI on mockattu (`tests/n8n_sim/mocks.js`). Testi ohitetaan, jos Node.js puuttuu.
+  Asiakastieto ja AI-vastaukset on mockattu (`tests/n8n_sim/mocks.js`). Testi ohitetaan, jos Node.js puuttuu.
   Simulaattori ei ole n8n: se löytää kytkentä- ja datavirheet, mutta oikea n8n-ajo pitää silti testata.
 
 ## Tunnetut riskit

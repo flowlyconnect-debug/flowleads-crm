@@ -18,7 +18,7 @@
         0,
         0
       ],
-      "id": "1ddad69e-4cbb-4a7d-acbf-7e26ade40d38",
+      "id": "f53f24a8-bbfa-44e1-83fd-baa9a1b4b198",
       "name": "Every 10 minutes"
     },
     {
@@ -29,7 +29,7 @@
         0,
         200
       ],
-      "id": "e02728ca-d2fc-485d-af3e-d40d213daa0c",
+      "id": "0b9bb614-8a51-42ac-a3cf-20773dd8ad4f",
       "name": "Manual Trigger"
     },
     {
@@ -37,13 +37,13 @@
         "assignments": {
           "assignments": [
             {
-              "id": "e84274c1-eaa2-46a7-aade-5014c348fb8f",
+              "id": "beb82ef4-2550-4f8b-a3d0-62e0abf3a61e",
               "name": "crm_base_url",
               "value": "https://flowleads.flowly.fi",
               "type": "string"
             },
             {
-              "id": "26fc8251-c5f9-41e8-a9e4-8a6f97736c51",
+              "id": "84ccf9e5-4bf1-4f3f-9d4c-42d9e34a1d6b",
               "name": "n8n_secret",
               "value": "VAIHDA_TAHAN_N8N_MASTER_SECRET",
               "type": "string"
@@ -58,7 +58,7 @@
         220,
         100
       ],
-      "id": "16cccd94-9e62-415d-bae3-69d5d1fd71fc",
+      "id": "c96b4bd2-274d-4bf2-964b-a865aa512990",
       "name": "SET – Config",
       "notes": "CRM-osoite ja sama arvo kuin Renderin N8N_MASTER_SECRET. Sama asetus on jokaisessa kolmessa workflowssa."
     },
@@ -72,7 +72,7 @@
         440,
         100
       ],
-      "id": "bbd967ed-b0ae-436c-90e2-b840828ce426",
+      "id": "6841a937-da23-44ed-a363-8b779e162905",
       "name": "CODE – Start"
     },
     {
@@ -103,7 +103,7 @@
         660,
         100
       ],
-      "id": "02974640-0a94-46b9-a9d9-3639a87e0dfe",
+      "id": "12f09568-0613-426a-a8bb-7a1962313c51",
       "name": "HTTP – Claim Listings",
       "retryOnFail": true,
       "maxTries": 3,
@@ -119,7 +119,7 @@
         880,
         100
       ],
-      "id": "0ac373c9-8208-4026-be47-dcaf8deeaed3",
+      "id": "7ee7331a-af71-496f-b330-2a4389cb0e5c",
       "name": "CODE – Split Listings"
     },
     {
@@ -134,7 +134,7 @@
         1100,
         100
       ],
-      "id": "fb50655c-569e-452f-abd1-30eacf3f86dc",
+      "id": "455adc64-2cf0-4d40-a32b-cb7274271d99",
       "name": "LOOP – Listings"
     },
     {
@@ -148,9 +148,9 @@
         1320,
         260
       ],
-      "id": "c76b6615-444f-4640-bc53-fc64271196dd",
+      "id": "006c6572-242c-4a65-aa3d-0a375cd64628",
       "name": "WAIT – Rate Limit",
-      "webhookId": "c2afc61a-643c-4c40-81bc-259939f27d3d"
+      "webhookId": "55dfc8b6-885d-4761-8136-6df339a8ddc1"
     },
     {
       "parameters": {
@@ -163,7 +163,7 @@
           },
           "conditions": [
             {
-              "id": "5c3bef2d-2149-46d7-a541-f99686302923",
+              "id": "c1dd7e30-f50a-4a67-80d5-e40dd9881072",
               "leftValue": "={{ $json.fetch_detail !== false }}",
               "rightValue": "",
               "operator": {
@@ -184,7 +184,7 @@
         1430,
         260
       ],
-      "id": "3481b931-6b51-4e8a-97b7-eb9c51245031",
+      "id": "7d6d34ba-31d3-484d-b78c-9c411cfbd07e",
       "name": "IF – Fetch Detail Page"
     },
     {
@@ -237,7 +237,7 @@
         1540,
         260
       ],
-      "id": "83538825-a598-426e-879b-04631777d241",
+      "id": "57215c47-1462-4fbc-9eec-b6ce04c42bb6",
       "name": "HTTP – Fetch Listing Detail Page",
       "onError": "continueRegularOutput"
     },
@@ -251,7 +251,7 @@
         1760,
         260
       ],
-      "id": "51fa5235-58d9-4d67-8f75-df1a2cfb1c0a",
+      "id": "42a7f601-8b01-46a8-9eb7-7d5b6fa78cc5",
       "name": "CODE – Build Analysis Prompt"
     },
     {
@@ -265,7 +265,7 @@
           },
           "conditions": [
             {
-              "id": "5d8b0d30-68cd-494d-b00c-3f08d0d236be",
+              "id": "0bc89ab1-9565-4900-b555-7ecef83bbff6",
               "leftValue": "={{ $json.ok }}",
               "rightValue": "",
               "operator": {
@@ -286,45 +286,26 @@
         1980,
         260
       ],
-      "id": "fa35882a-5020-4390-8832-1ad409a76d55",
+      "id": "457239d4-c309-4e8e-bc57-3df747c0b041",
       "name": "IF – Page OK"
     },
     {
       "parameters": {
-        "modelId": {
-          "__rl": true,
-          "value": "gpt-4.1-mini",
-          "mode": "list",
-          "cachedResultName": "GPT-4.1-MINI"
-        },
-        "responses": {
-          "values": [
-            {
-              "role": "system",
-              "content": "={{ $json.ai_system_prompt }}"
-            },
-            {
-              "content": "={{ $json.ai_user_prompt }}"
-            }
-          ]
-        },
-        "builtInTools": {},
-        "options": {}
+        "promptType": "define",
+        "text": "={{ $json.ai_user_prompt }}",
+        "options": {
+          "enableStreaming": false,
+          "systemMessage": "={{ $json.ai_system_prompt }}"
+        }
       },
-      "type": "@n8n/n8n-nodes-langchain.openAi",
-      "typeVersion": 2.1,
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
       "position": [
         2200,
         180
       ],
-      "id": "253ff9f7-afc6-4c84-8050-74b5084a2497",
+      "id": "0997071b-4e43-4467-bc47-b6143d59ad41",
       "name": "AI – Analyze Listing",
-      "credentials": {
-        "openAiApi": {
-          "id": "pJYgTk36FgV9XSMi",
-          "name": "OpenAi account"
-        }
-      },
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 5000,
@@ -332,7 +313,28 @@
     },
     {
       "parameters": {
-        "jsCode": "const p = $('CODE – Build Analysis Prompt').first().json;\nconst base = { listing_id: p.listing_id, crm_base_url: p.crm_base_url, n8n_secret: p.n8n_secret };\nif (!p.ok) return [{ json: { ...base, body: { status: 'failed', error: p.error } } }];\n\nconst out = $input.first()?.json || {};\nif (out.error) {\n  const e = typeof out.error === 'string' ? out.error : (out.error.message || JSON.stringify(out.error));\n  return [{ json: { ...base, body: { status: 'failed', error: ('AI: ' + e).slice(0, 1000) } } }];\n}\nconst raw = String(out.output?.[0]?.content?.[0]?.text || out.output?.[0]?.text || out.text || '')\n  .trim().replace(/^```json\\s*/i, '').replace(/^```\\s*/i, '').replace(/```$/i, '').trim();\nlet a;\ntry { a = JSON.parse(raw); } catch (e) {\n  return [{ json: { ...base, body: { status: 'failed', error: 'AI JSON parse failed: ' + raw.slice(0, 300) } } }];\n}\nconst s = v => (typeof v === 'string' ? v.trim() : '');\nconst renovations = (Array.isArray(a.renovations) ? a.renovations : [])\n  .filter(r => r && typeof r === 'object')\n  .map(r => ({\n    remonttityyppi: s(r.remonttityyppi),\n    confidence: Number(r.confidence || 0),\n    timing: s(r.timing),\n    evidence: s(r.evidence),\n    vaihe: s(r.vaihe),\n  }));\nreturn [{ json: { ...base, body: {\n  status: 'done',\n  taloyhtio: s(a.taloyhtio),\n  isannoitsija: s(a.isannoitsija),\n  isannoitsija_henkilo: s(a.isannoitsija_henkilo),\n  isannoitsija_puh: s(a.isannoitsija_puh),\n  isannoitsija_email: s(a.isannoitsija_email),\n  huoltoyhtio: s(a.huoltoyhtio),\n  huoltoyhtio_puh: s(a.huoltoyhtio_puh),\n  tulevat_remontit: s(a.tulevat_remontit),\n  rakennusvuosi: Number.isFinite(Number(a.rakennusvuosi)) && Number(a.rakennusvuosi) > 0 ? Number(a.rakennusvuosi) : null,\n  talotyyppi: s(a.talotyyppi),\n  renovations,\n} } }];\n"
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-haiku-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 4096
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        2200,
+        400
+      ],
+      "id": "5c9d9057-0d88-42ea-b08a-ce4489f62bbf",
+      "name": "MODEL – Claude (Analyze Listing)",
+      "notes": "Valitse Anthropic-credential (Claude API -avain)."
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $('CODE – Build Analysis Prompt').first().json;\nconst base = { listing_id: p.listing_id, crm_base_url: p.crm_base_url, n8n_secret: p.n8n_secret };\nif (!p.ok) return [{ json: { ...base, body: { status: 'failed', error: p.error } } }];\n\nconst out = $input.first()?.json || {};\nif (out.error) {\n  const e = typeof out.error === 'string' ? out.error : (out.error.message || JSON.stringify(out.error));\n  return [{ json: { ...base, body: { status: 'failed', error: ('AI: ' + e).slice(0, 1000) } } }];\n}\nlet raw = String(typeof out.output === 'string' ? out.output : (out.output?.[0]?.content?.[0]?.text || out.output?.[0]?.text || out.text || ''))\n  .trim().replace(/^```json\\s*/i, '').replace(/^```\\s*/i, '').replace(/```$/i, '').trim();\n// Claude may put a sentence around the JSON: keep the outermost object.\nconst j0 = raw.indexOf('{'), j1 = raw.lastIndexOf('}');\nif (j0 >= 0 && j1 > j0) raw = raw.slice(j0, j1 + 1);\nlet a;\ntry { a = JSON.parse(raw); } catch (e) {\n  return [{ json: { ...base, body: { status: 'failed', error: 'AI JSON parse failed: ' + raw.slice(0, 300) } } }];\n}\nconst s = v => (typeof v === 'string' ? v.trim() : '');\nconst renovations = (Array.isArray(a.renovations) ? a.renovations : [])\n  .filter(r => r && typeof r === 'object')\n  .map(r => ({\n    remonttityyppi: s(r.remonttityyppi),\n    confidence: Number(r.confidence || 0),\n    timing: s(r.timing),\n    evidence: s(r.evidence),\n    vaihe: s(r.vaihe),\n  }));\nreturn [{ json: { ...base, body: {\n  status: 'done',\n  taloyhtio: s(a.taloyhtio),\n  isannoitsija: s(a.isannoitsija),\n  isannoitsija_henkilo: s(a.isannoitsija_henkilo),\n  isannoitsija_puh: s(a.isannoitsija_puh),\n  isannoitsija_email: s(a.isannoitsija_email),\n  huoltoyhtio: s(a.huoltoyhtio),\n  huoltoyhtio_puh: s(a.huoltoyhtio_puh),\n  tulevat_remontit: s(a.tulevat_remontit),\n  rakennusvuosi: Number.isFinite(Number(a.rakennusvuosi)) && Number(a.rakennusvuosi) > 0 ? Number(a.rakennusvuosi) : null,\n  talotyyppi: s(a.talotyyppi),\n  renovations,\n} } }];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -340,7 +342,7 @@
         2420,
         260
       ],
-      "id": "78ed9d57-8927-4e9c-a5a6-acbdc92716f4",
+      "id": "51444b02-6eb9-4b40-9e6e-ac131c8795d8",
       "name": "CODE – Parse Analysis"
     },
     {
@@ -371,7 +373,7 @@
         2640,
         260
       ],
-      "id": "d95ab089-da06-4f45-9b07-348129b67f2c",
+      "id": "f5f79ef6-16d3-4937-b35b-137e00663175",
       "name": "HTTP – CRM Save Analysis",
       "retryOnFail": true,
       "maxTries": 3,
@@ -388,7 +390,7 @@
         1320,
         -80
       ],
-      "id": "4c3ad2f4-bc7b-4f97-98fe-d0cdf91b47d5",
+      "id": "4497198b-6ebc-4b15-9cc4-9bf91c017ce1",
       "name": "CODE – More To Claim"
     },
     {
@@ -402,7 +404,7 @@
           },
           "conditions": [
             {
-              "id": "374526a0-b8c0-480c-8386-b0140cff4472",
+              "id": "d4c01494-067c-4493-b4fe-6bda05fc7b98",
               "leftValue": "={{ $json.more }}",
               "rightValue": "",
               "operator": {
@@ -423,12 +425,23 @@
         1540,
         -80
       ],
-      "id": "2aec6f11-fa20-4bf9-ad08-bf9a962e1387",
+      "id": "783f0c72-8531-4aed-8a76-dfa351b4ad17",
       "name": "IF – Claim Again"
     }
   ],
   "pinData": {},
   "connections": {
+    "MODEL – Claude (Analyze Listing)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI – Analyze Listing",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Every 10 minutes": {
       "main": [
         [

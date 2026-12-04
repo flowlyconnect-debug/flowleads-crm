@@ -18,7 +18,7 @@
         0,
         0
       ],
-      "id": "811daab3-1514-4dd3-88c5-57d8847b3de1",
+      "id": "51c98be0-5509-41c5-bc72-c5092e22e76d",
       "name": "Every hour"
     },
     {
@@ -29,7 +29,7 @@
         0,
         200
       ],
-      "id": "bc2f9026-3183-4000-acd0-f045cf152bfc",
+      "id": "9cb44e6f-1cf6-4793-a0ea-0b441b96c915",
       "name": "Manual Trigger"
     },
     {
@@ -37,13 +37,13 @@
         "assignments": {
           "assignments": [
             {
-              "id": "a5b1842e-3dd1-402f-90ae-9d143a1c2249",
+              "id": "b02d8a7d-a64e-4732-9e1b-7d6c2b22e3a3",
               "name": "crm_base_url",
               "value": "https://flowleads.flowly.fi",
               "type": "string"
             },
             {
-              "id": "8210f96a-14ac-497e-b8ac-34e3ec955309",
+              "id": "01266605-7d25-499e-b982-cdbf7d57fed3",
               "name": "n8n_secret",
               "value": "VAIHDA_TAHAN_N8N_MASTER_SECRET",
               "type": "string"
@@ -58,7 +58,7 @@
         220,
         100
       ],
-      "id": "8b69830c-0c40-46ab-89a8-339d3363d1fe",
+      "id": "5da14d69-0e07-4e1c-b575-c0a743f8befc",
       "name": "SET – Config",
       "notes": "CRM-osoite ja sama arvo kuin Renderin N8N_MASTER_SECRET. Sama asetus on jokaisessa kolmessa workflowssa."
     },
@@ -82,7 +82,7 @@
         440,
         100
       ],
-      "id": "aa67a12f-3c9f-4caa-8104-d0091b0e3f11",
+      "id": "8354ce19-f010-41ed-b1c6-3c22c59cff73",
       "name": "HTTP – Get Crawl Plan",
       "retryOnFail": true,
       "maxTries": 3,
@@ -98,7 +98,7 @@
         660,
         100
       ],
-      "id": "931fa783-7275-490e-b68a-c4e2084ebe83",
+      "id": "1b8393f5-e5d8-4f85-a2e5-dbd79038a4bf",
       "name": "CODE – Split Tasks"
     },
     {
@@ -111,7 +111,7 @@
         880,
         100
       ],
-      "id": "9f8a0eb5-9c53-42da-bf7a-2d442d89d396",
+      "id": "162922c1-499e-43a5-b458-9a17502821c1",
       "name": "LOOP – Tasks",
       "notes": "Yksi tehtävä = yksi maakunta (incremental tai full-pass-viipale)."
     },
@@ -188,7 +188,7 @@
         1100,
         200
       ],
-      "id": "a0b46e59-90dd-4e39-b839-69b53375b72e",
+      "id": "4b6067e4-f1ab-4bc3-8c36-dd5fa8cecc00",
       "name": "HTTP – Fetch Oikotie Search Page",
       "onError": "continueRegularOutput"
     },
@@ -202,7 +202,7 @@
         1320,
         200
       ],
-      "id": "0ab219c4-5d39-45ed-bfea-a80629d568b8",
+      "id": "dc78c4fc-e39a-4f77-a471-008b0875dea1",
       "name": "PARSE – Extract apiLocation"
     },
     {
@@ -243,7 +243,7 @@
         1540,
         200
       ],
-      "id": "84fb6a59-fa29-4583-82a9-e2184f74cf5b",
+      "id": "9837b6c8-411a-46db-8f0c-59754ab99fac",
       "name": "HTTP – Fetch Oikotie API Bootstrap",
       "onError": "continueRegularOutput"
     },
@@ -257,7 +257,7 @@
         1760,
         200
       ],
-      "id": "54ffbd1c-7c4a-4e1b-948e-bc0b61fd5789",
+      "id": "6329e30a-58c7-4e48-b8b4-a976e5eea505",
       "name": "TRANSFORM – Extract Session Cookie"
     },
     {
@@ -270,7 +270,7 @@
         1980,
         200
       ],
-      "id": "3f7df77c-ab3e-4360-b268-3611152b7c4c",
+      "id": "3ed5775f-3e86-44cb-9ca4-1352ae097997",
       "name": "CODE – Page Context"
     },
     {
@@ -346,7 +346,7 @@
         2200,
         200
       ],
-      "id": "33281436-0dad-4922-ad76-3ededb890e5d",
+      "id": "89bbfd0f-4bd7-489d-8d7c-04ee2dfc1eb7",
       "name": "HTTP – Fetch Oikotie Listings API",
       "onError": "continueRegularOutput",
       "retryOnFail": true,
@@ -363,7 +363,7 @@
         2420,
         200
       ],
-      "id": "67457dd8-b55d-477c-bbfa-bfc57ac309b3",
+      "id": "71cb121d-ea7e-4a66-bda8-7086497a0625",
       "name": "CODE – Normalize Cards"
     },
     {
@@ -394,7 +394,7 @@
         2640,
         200
       ],
-      "id": "f9d1b8c2-493e-4e1f-8512-556272cc516f",
+      "id": "094bd2ac-45e5-4a7a-9286-2f3e7d692768",
       "name": "HTTP – CRM Ingest",
       "retryOnFail": true,
       "maxTries": 3,
@@ -411,7 +411,7 @@
         2860,
         200
       ],
-      "id": "326abd1b-f50d-4b51-8e29-c2008d1970b5",
+      "id": "4bd6c35d-7907-41d8-9aaa-77e3f656eff5",
       "name": "CODE – Next Page"
     },
     {
@@ -425,7 +425,7 @@
           },
           "conditions": [
             {
-              "id": "4fce0331-b2bb-4a17-b614-997356478752",
+              "id": "a2a3923f-ca93-40fb-ab9a-d5eb72ee0409",
               "leftValue": "={{ $json.blocked }}",
               "rightValue": "",
               "operator": {
@@ -446,7 +446,7 @@
         3080,
         200
       ],
-      "id": "6c3e3884-1410-49de-8e37-91fc4adb556f",
+      "id": "c5c68eb0-bdc6-450a-af5b-36c08f27a4ab",
       "name": "IF – Oikotie Blocked"
     },
     {
@@ -460,7 +460,7 @@
           },
           "conditions": [
             {
-              "id": "12f25b17-f4e8-4013-a4ee-78aa8ed8cd66",
+              "id": "2347d442-64d9-4525-bd64-c2f9dcc28d83",
               "leftValue": "={{ $json.more }}",
               "rightValue": "",
               "operator": {
@@ -481,7 +481,7 @@
         3300,
         200
       ],
-      "id": "623fae2a-a3b4-4751-8335-a29ad29d77b0",
+      "id": "97ca2886-350c-4707-b0fb-4031057acef3",
       "name": "IF – More Pages"
     },
     {
@@ -495,9 +495,9 @@
         3520,
         340
       ],
-      "id": "3073e7cc-e097-4cae-a3ae-bd9944b411bc",
+      "id": "5ea6d8a7-0465-45d5-bf02-20e9b73e58b2",
       "name": "WAIT – Between Pages",
-      "webhookId": "4de058b7-d461-4f8e-99a1-126e2ab2956d"
+      "webhookId": "e1025230-6ae8-4e6f-8dd8-41bcff7e1cb9"
     }
   ],
   "pinData": {},

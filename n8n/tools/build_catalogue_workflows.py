@@ -56,6 +56,51 @@ def take(lib, name, pos, *, rename=None, **overrides):
     return n
 
 
+# AI calls go through the AI Agent node with Claude as the chat model (owner's
+# choice 12/2026, replaces the OpenAI nodes). Haiku: structured extraction from
+# Finnish listing text, the cheapest model that does it well at catalogue volume.
+CLAUDE_MODEL = "claude-haiku-5-5"
+# The agent returns {output: "<text>"} (the old OpenAI node {output: [{content: [{text}]}]});
+# the parsers below accept both.
+
+
+def claude_agent(name, pos, *, user_expr, system_expr=None, max_tokens=4096):
+    """AI Agent node + its Claude model sub-node. Returns (agent, model)."""
+    options = {"enableStreaming": False}
+    if system_expr:
+        options["systemMessage"] = system_expr
+    agent = node(
+        name,
+        "@n8n/n8n-nodes-langchain.agent",
+        {"promptType": "define", "text": user_expr, "options": options},
+        pos,
+        3.1,
+        retryOnFail=True,
+        maxTries=3,
+        waitBetweenTries=5000,
+        onError="continueRegularOutput",
+    )
+    model = node(
+        "MODEL – Claude (" + name.split("– ", 1)[-1] + ")",
+        "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+        {
+            "model": {"__rl": True, "mode": "id", "value": CLAUDE_MODEL},
+            # No temperature/top_p/top_k: Claude 5 models answer 400 to non-default values.
+            "options": {"maxTokensToSample": max_tokens},
+        },
+        [pos[0], pos[1] + 220],
+        1.3,
+        notes="Valitse Anthropic-credential (Claude API -avain).",
+    )
+    return agent, model
+
+
+def connect_model(conns, model, agent):
+    conns.setdefault(model["name"], {}).setdefault("ai_languageModel", [[]])[0].append(
+        {"node": agent["name"], "type": "ai_languageModel", "index": 0}
+    )
+
+
 def config_node(pos):
     return node(
         "SET – Config",
@@ -503,12 +548,14 @@ return [{ json: {
     )
     nodes.append(bool_if("IF – Page OK", "={{ $json.ok }}", [1980, 260]))
 
-    ai = take(lib, "AI – Extract Company and Contact Clues", [2200, 180], rename="AI – Analyze Listing")
-    ai["parameters"]["responses"]["values"] = [
-        {"role": "system", "content": "={{ $json.ai_system_prompt }}"},
-        {"content": "={{ $json.ai_user_prompt }}"},
-    ]
-    nodes.append(ai)
+    ai, ai_model = claude_agent(
+        "AI – Analyze Listing",
+        [2200, 180],
+        user_expr="={{ $json.ai_user_prompt }}",
+        system_expr="={{ $json.ai_system_prompt }}",
+    )
+    nodes += [ai, ai_model]
+    connect_model(c, ai_model, ai)
 
     nodes.append(
         code(
@@ -523,8 +570,11 @@ if (out.error) {
   const e = typeof out.error === 'string' ? out.error : (out.error.message || JSON.stringify(out.error));
   return [{ json: { ...base, body: { status: 'failed', error: ('AI: ' + e).slice(0, 1000) } } }];
 }
-const raw = String(out.output?.[0]?.content?.[0]?.text || out.output?.[0]?.text || out.text || '')
+let raw = String(typeof out.output === 'string' ? out.output : (out.output?.[0]?.content?.[0]?.text || out.output?.[0]?.text || out.text || ''))
   .trim().replace(/^```json\\s*/i, '').replace(/^```\\s*/i, '').replace(/```$/i, '').trim();
+// Claude may put a sentence around the JSON: keep the outermost object.
+const j0 = raw.indexOf('{'), j1 = raw.lastIndexOf('}');
+if (j0 >= 0 && j1 > j0) raw = raw.slice(j0, j1 + 1);
 let a;
 try { a = JSON.parse(raw); } catch (e) {
   return [{ json: { ...base, body: { status: 'failed', error: 'AI JSON parse failed: ' + raw.slice(0, 300) } } }];
@@ -629,6 +679,36 @@ FALLBACK_CHAIN = [
 ]
 
 
+# Finder and Asiakastieto may answer n8n Cloud with a bot-protection page (seen 12/2026:
+# Finder = AWS WAF challenge). That is not "no results": the listing must not be marked
+# not_found. We never try to get past such a page; the run reports it and stops.
+BLOCK_RE_JS = (
+    "/awsWafCookieDomainList|gokuProps|captcha|cf-chl|challenge-platform|"
+    "Access Denied|Request blocked|datadome/i"
+)
+_BLOCK_PATCHES = {
+    "PARSE – Extract Finder Company URL": [
+        ("const noResults =", "const finderBlocked = " + BLOCK_RE_JS + ".test(html);\nconst noResults = !finderBlocked && ("),
+        ("/Yritykset\\s*0/i.test(html);", "/Yritykset\\s*0/i.test(html));"),
+        ("finderNoResults: true,", "finderNoResults: true,\n      finderBlocked,"),
+        ("finderNoResults: false,", "finderNoResults: false,\n    finderBlocked,"),
+    ],
+    # reached from both IF branches now: without a Finder company page there is no Finder text
+    "STORE – Save Finder Response": [
+        ("const finderRaw = asText(", "const finderRaw = current.finderCompanyUrl === '' ? '' : asText("),
+    ],
+    "PARSE – Extract Asiakastieto Company URL": [
+        # the search page is an Angular app: skip unrendered {{ template }} links
+        ('  if (!u.includes("/yritykset/")) return false;',
+         '  if (!u.includes("/yritykset/")) return false;\n  if (/[{}]|%7b|%7d/i.test(u)) return false;'),
+        ("const noResults =", "const asiakastietoBlocked = " + BLOCK_RE_JS + ".test(html);\nconst noResults = !asiakastietoBlocked && ("),
+        ("/Ei hakutuloksia/i.test(html);", "/Ei hakutuloksia/i.test(html));"),
+        ("asiakastietoNoResults: true,", "asiakastietoNoResults: true,\n      asiakastietoBlocked,"),
+        ("asiakastietoNoResults: false,", "asiakastietoNoResults: false,\n    asiakastietoBlocked,"),
+    ],
+}
+
+
 def build_enricher(lib):
     nodes, c = [], {}
     nodes += [
@@ -666,7 +746,44 @@ return { json: {
     ]
     x = 1320
     for name in FALLBACK_CHAIN:
-        nodes.append(take(lib, name, [x, 200]))
+        if name == "AI – Extract Fallback Contact Info":
+            prompt = lib[name]["parameters"]["responses"]["values"][0]["content"]
+            agent, model = claude_agent(name, [x, 200], user_expr=prompt, max_tokens=4096)
+            nodes += [agent, model]
+            connect_model(c, model, agent)
+        elif name == "PARSE – Normalize Fallback Contact Data":
+            n = take(lib, name, [x, 200])
+            old = "const raw =\n  input.output?.[0]?.content?.[0]?.text ||"
+            assert old in n["parameters"]["jsCode"], "fallback parser changed in the source export"
+            n["parameters"]["jsCode"] = n["parameters"]["jsCode"].replace(
+                old,
+                "const raw =\n  (typeof input.output === 'string' ? input.output : '') ||\n  input.output?.[0]?.content?.[0]?.text ||",
+            )
+            n["parameters"]["jsCode"] = n["parameters"]["jsCode"].replace(
+                "  .trim();\n\nlet parsed = {};",
+                "  .trim();\n{\n  const j0 = cleaned.indexOf('{'), j1 = cleaned.lastIndexOf('}');\n"
+                "  if (j0 >= 0 && j1 > j0) cleaned = cleaned.slice(j0, j1 + 1);\n}\n\nlet parsed = {};",
+            )
+            # tell Build Contacts Body that the AI gave no answer (error item or no JSON)
+            old = "    fallback_has_any: !!fallbackPhone || !!fallbackEmail\n"
+            assert n["parameters"]["jsCode"].count(old) == 1, "fallback parser output changed"
+            n["parameters"]["jsCode"] = n["parameters"]["jsCode"].replace(
+                old,
+                "    fallback_has_any: !!fallbackPhone || !!fallbackEmail,\n"
+                "    fallback_ai_error: !!(parsed.parse_error || input.error),\n"
+                "    fallback_ai_error_message: input.error ? String(input.error.message || input.error) : ''\n",
+            )
+            nodes.append(n)
+        elif name in _BLOCK_PATCHES:
+            n = take(lib, name, [x, 200])
+            js = n["parameters"]["jsCode"]
+            for old, new in _BLOCK_PATCHES[name]:
+                assert js.count(old) == 1, (name, old)
+                js = js.replace(old, new)
+            n["parameters"]["jsCode"] = js
+            nodes.append(n)
+        else:
+            nodes.append(take(lib, name, [x, 200]))
         x += 220
     nodes.append(
         code(
@@ -675,13 +792,45 @@ return { json: {
 const listing = $('LOOP – Listings').first().json;
 const j = $input.first()?.json || {};
 const s = v => (v === undefined || v === null) ? '' : String(v).trim();
-const phone = s(j.fallback_in_puh) || s(j.fallbackPrimaryPhone);
-const email = s(j.fallback_in_email);
-const website = s(j.fallbackPrimaryWebsite);
+const out = node => {
+  try {
+    const o = $(node).first().json;
+    return o.ID === String(listing.listing_id) ? o : null;
+  } catch (e) { return null; }
+};
+const finder = out('PARSE – Extract Finder Company URL');
+const at = out('PARSE – Extract Asiakastieto Company URL');
+// Asiakastieto's search page renders its results in the browser (Angular): a page without a
+// company link and without its "no results" text was not searched, it just was not rendered.
+const atUnusable = at && (at.asiakastietoBlocked === true
+  || (!at.asiakastietoLinkFound && at.asiakastietoNoResults !== true));
+if (finder && finder.finderBlocked === true && atUnusable) {
+  // Not "not found": neither source could actually be searched. Stop here; the CRM hands
+  // the claimed listings out again after LISTING_CLAIM_TIMEOUT_MINUTES.
+  throw new Error('Finder ja Asiakastieto estävät n8n:n pyynnöt (bottisuojaus) tai eivät palauta hakutuloksia. Ajo pysäytetty, kohteita ei merkitty.');
+}
+// The AI call failed or answered something that is not JSON: try again later (the CRM
+// counts the attempt), never report a result.
+if (j.fallback_ai_error) {
+  return [{ json: { listing_id: listing.listing_id, crm_base_url: listing.crm_base_url, n8n_secret: listing.n8n_secret,
+    body: { status: 'failed', error: 'AI-vastausta ei saatu: ' + (s(j.fallback_ai_error_message) || 'ei JSONia').slice(0, 300) } } }];
+}
+// Phone numbers of the directories themselves (page header/footer), never a manager's.
+const DIRECTORY_PHONES = ['0102707200', '0102707300', '005099453'];
+const digits = v => s(v).replace(/\\D/g, '').replace(/^358/, '0');
+const isDirectoryPhone = v => DIRECTORY_PHONES.includes(digits(v));
+const DIRECTORY_EMAIL = /@(asiakastieto|finder|enento|vainu|kauppalehti)\\./i;
+// Only what the AI read from the company pages. The regex candidates (fallbackPrimaryPhone,
+// fallbackPrimaryWebsite) are scraped from the whole page and include the directory's own
+// numbers and ad links: they are never saved.
+let phone = s(j.fallback_in_puh);
+if (isDirectoryPhone(phone)) phone = '';
+let email = s(j.fallback_in_email);
+if (DIRECTORY_EMAIL.test(email)) email = '';
 const name = s(j.fallback_isannointiyhtio) || s(j.fallback_isannoitsija);
 const found = !!(phone || email);
 const body = found
-  ? { status: 'done', isannoitsija: name, phone, email, website, source: s(j.fallback_source) || s(j.fallbackSourceHint) || 'fallback' }
+  ? { status: 'done', isannoitsija: name, phone, email, source: s(j.fallback_source) || s(j.fallbackSourceHint) || 'fallback' }
   : { status: 'not_found' };
 return [{ json: { listing_id: listing.listing_id, crm_base_url: listing.crm_base_url, n8n_secret: listing.n8n_secret, body } }];
 """,
@@ -714,7 +863,7 @@ return [{ json: { listing_id: listing.listing_id, crm_base_url: listing.crm_base
         ("HTTP – Search Finder.fi", "PARSE – Extract Finder Company URL", 0),
         ("PARSE – Extract Finder Company URL", "IF – Finder Company URL Found", 0),
         ("IF – Finder Company URL Found", "HTTP – Fetch Finder Company Page", 0),
-        ("IF – Finder Company URL Found", "CODE – Build Contacts Body", 1),
+        ("IF – Finder Company URL Found", "STORE – Save Finder Response", 1),
         ("HTTP – Fetch Finder Company Page", "STORE – Save Finder Response", 0),
         ("STORE – Save Finder Response", "HTTP – Search Asiakastieto", 0),
         ("HTTP – Search Asiakastieto", "PARSE – Extract Asiakastieto Company URL", 0),
@@ -739,9 +888,11 @@ def _check(wf):
     assert len(names) == len(set(names)), "duplicate node names"
     for src, spec in wf["connections"].items():
         assert src in names, src
-        for outs in spec["main"]:
-            for o in outs:
-                assert o["node"] in names, (src, o["node"])
+        for kind, groups in spec.items():
+            for outs in groups:
+                for o in outs:
+                    assert o["node"] in names, (src, o["node"])
+                    assert o["type"] == kind, (src, o)
 
 
 def main():

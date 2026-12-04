@@ -18,7 +18,7 @@
         0,
         0
       ],
-      "id": "4fb8d2e2-390b-4c00-a628-819e324473b8",
+      "id": "9c000b61-65c6-4c20-b1c6-9d379ee6de12",
       "name": "Every 30 minutes"
     },
     {
@@ -29,7 +29,7 @@
         0,
         200
       ],
-      "id": "7d5f8df9-ec35-4c5c-8743-849f3ee3628b",
+      "id": "8943681c-d1a5-495c-9976-25b4036b9aac",
       "name": "Manual Trigger"
     },
     {
@@ -37,13 +37,13 @@
         "assignments": {
           "assignments": [
             {
-              "id": "ab9db848-ac47-460a-9f48-bac0dc49340b",
+              "id": "334cb773-2491-4f34-b080-b1fa3a918dfc",
               "name": "crm_base_url",
               "value": "https://flowleads.flowly.fi",
               "type": "string"
             },
             {
-              "id": "b9d9496d-e660-458b-95e7-4cac906e4db3",
+              "id": "2cae76bc-4750-4a81-a3b5-8341f8cd0c99",
               "name": "n8n_secret",
               "value": "VAIHDA_TAHAN_N8N_MASTER_SECRET",
               "type": "string"
@@ -58,7 +58,7 @@
         220,
         100
       ],
-      "id": "8c6fc764-e45f-4a4a-8826-8cb108e7e2de",
+      "id": "3b65f3ac-17ff-4a90-8963-955b4cf33072",
       "name": "SET – Config",
       "notes": "CRM-osoite ja sama arvo kuin Renderin N8N_MASTER_SECRET. Sama asetus on jokaisessa kolmessa workflowssa."
     },
@@ -90,7 +90,7 @@
         440,
         100
       ],
-      "id": "7097eeab-48ef-4d7b-8a81-0c9e24336cac",
+      "id": "ec3f2d48-4918-4e3f-b70a-1ad42ffbbdeb",
       "name": "HTTP – Claim Contacts",
       "retryOnFail": true,
       "maxTries": 3,
@@ -106,7 +106,7 @@
         660,
         100
       ],
-      "id": "b644a070-3c5f-41ec-bc17-59e3ea4ebef4",
+      "id": "13c3fcf5-632e-46a9-9bb6-6b6d4485e067",
       "name": "CODE – Split Listings"
     },
     {
@@ -119,7 +119,7 @@
         880,
         100
       ],
-      "id": "18ffdbb8-28f5-4838-a2f8-a89d3f33382e",
+      "id": "55f8c86e-b0c8-464c-aece-c98a002573c6",
       "name": "LOOP – Listings"
     },
     {
@@ -133,7 +133,7 @@
         1100,
         200
       ],
-      "id": "93e1b477-2506-4c56-b0a4-6f70e5659e35",
+      "id": "87a64ba4-329a-4589-92d5-429192849077",
       "name": "CODE – Map Listing"
     },
     {
@@ -147,7 +147,7 @@
         1320,
         200
       ],
-      "id": "943476f2-5911-4350-8a81-f99d11249f3d",
+      "id": "6613eb5e-cb8c-4031-bf7f-a8c8a02692f3",
       "name": "TRANSFORM – Build Company Search Query"
     },
     {
@@ -161,7 +161,7 @@
         1540,
         200
       ],
-      "id": "f943ab59-0984-4149-a37e-57dd31f4afd1",
+      "id": "b5f537ed-db8b-45d0-9d9b-ebb0ae80bb75",
       "name": "TRANSFORM – Build URLs"
     },
     {
@@ -196,7 +196,7 @@
         1760,
         200
       ],
-      "id": "1a1bcea9-bfa9-43a2-ad70-07923feb8c8c",
+      "id": "3c0afe9e-3b1f-4ea3-84ad-ed6c3b0e2478",
       "name": "IF – Finder Search Enabled"
     },
     {
@@ -217,14 +217,14 @@
         1980,
         200
       ],
-      "id": "7c2cc7fb-8538-40e7-a2d2-67f3413bab64",
+      "id": "869436fa-db4c-4057-8d05-b79829a1272d",
       "name": "HTTP – Search Finder.fi",
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const base = $('TRANSFORM – Build URLs').item.json || {};\nconst current = $json || {};\n\nconst asText = (value) => {\n  if (value === undefined || value === null) return \"\";\n  if (typeof value === \"string\") return value;\n  try {\n    return JSON.stringify(value);\n  } catch (e) {\n    return String(value);\n  }\n};\n\nconst html = asText(current.data || current.body || current.response || current);\n\n\nconst noResults =\n  /Haullasi ei löytynyt tietoja/i.test(html) ||\n  /Kaikki hakutulokset\\s*0/i.test(html) ||\n  /Yritykset\\s*0/i.test(html);\n\nif (noResults) {\n  return {\n    json: {\n      ...base,\n      data: current.data || current.body || current.response || \"\",\n      finderCompanyUrl: \"\",\n      finderLinkFound: false,\n      finderNoResults: true,\n      finderLinkCandidates: [],\n      finderSearchHtmlPreview: html.slice(0, 1500)\n    }\n  };\n}\n\n\nconst hrefMatches = [\n  ...html.matchAll(/href=[\"']([^\"']+)[\"']/gi)\n].map(m => m[1]);\n\nconst candidates = hrefMatches\n  .map(href => href.startsWith(\"http\") ? href : `https://www.finder.fi${href}`)\n  .filter(url => {\n    const u = url.toLowerCase();\n\n    if (!u.startsWith(\"https://www.finder.fi/\")) return false;\n    if (u.includes(\"/search?\")) return false;\n    if (u.includes(\"/fonts/\")) return false;\n    if (u.includes(\".css\")) return false;\n    if (u.includes(\".js\")) return false;\n    if (u.includes(\".png\")) return false;\n    if (u.includes(\".jpg\")) return false;\n    if (u.includes(\".jpeg\")) return false;\n    if (u.includes(\".svg\")) return false;\n    if (u.includes(\".webp\")) return false;\n    if (u.includes(\"/kartta\")) return false;\n    if (u.includes(\"/hakemistot\")) return false;\n\n    const path = u.replace(\"https://www.finder.fi\", \"\");\n    const segments = path.split(\"/\").filter(Boolean);\n\n    \n    return segments.length >= 2;\n  });\n\nconst uniqueCandidates = [...new Set(candidates)];\nconst finderCompanyUrl = uniqueCandidates[0] || \"\";\n\nreturn {\n  json: {\n    ...base,\n    data: current.data || current.body || current.response || \"\",\n    finderCompanyUrl,\n    finderLinkFound: !!finderCompanyUrl,\n    finderNoResults: false,\n    finderLinkCandidates: uniqueCandidates.slice(0, 10),\n    finderSearchHtmlPreview: html.slice(0, 1500)\n  }\n};"
+        "jsCode": "const base = $('TRANSFORM – Build URLs').item.json || {};\nconst current = $json || {};\n\nconst asText = (value) => {\n  if (value === undefined || value === null) return \"\";\n  if (typeof value === \"string\") return value;\n  try {\n    return JSON.stringify(value);\n  } catch (e) {\n    return String(value);\n  }\n};\n\nconst html = asText(current.data || current.body || current.response || current);\n\n\nconst finderBlocked = /awsWafCookieDomainList|gokuProps|captcha|cf-chl|challenge-platform|Access Denied|Request blocked|datadome/i.test(html);\nconst noResults = !finderBlocked && (\n  /Haullasi ei löytynyt tietoja/i.test(html) ||\n  /Kaikki hakutulokset\\s*0/i.test(html) ||\n  /Yritykset\\s*0/i.test(html));\n\nif (noResults) {\n  return {\n    json: {\n      ...base,\n      data: current.data || current.body || current.response || \"\",\n      finderCompanyUrl: \"\",\n      finderLinkFound: false,\n      finderNoResults: true,\n      finderBlocked,\n      finderLinkCandidates: [],\n      finderSearchHtmlPreview: html.slice(0, 1500)\n    }\n  };\n}\n\n\nconst hrefMatches = [\n  ...html.matchAll(/href=[\"']([^\"']+)[\"']/gi)\n].map(m => m[1]);\n\nconst candidates = hrefMatches\n  .map(href => href.startsWith(\"http\") ? href : `https://www.finder.fi${href}`)\n  .filter(url => {\n    const u = url.toLowerCase();\n\n    if (!u.startsWith(\"https://www.finder.fi/\")) return false;\n    if (u.includes(\"/search?\")) return false;\n    if (u.includes(\"/fonts/\")) return false;\n    if (u.includes(\".css\")) return false;\n    if (u.includes(\".js\")) return false;\n    if (u.includes(\".png\")) return false;\n    if (u.includes(\".jpg\")) return false;\n    if (u.includes(\".jpeg\")) return false;\n    if (u.includes(\".svg\")) return false;\n    if (u.includes(\".webp\")) return false;\n    if (u.includes(\"/kartta\")) return false;\n    if (u.includes(\"/hakemistot\")) return false;\n\n    const path = u.replace(\"https://www.finder.fi\", \"\");\n    const segments = path.split(\"/\").filter(Boolean);\n\n    \n    return segments.length >= 2;\n  });\n\nconst uniqueCandidates = [...new Set(candidates)];\nconst finderCompanyUrl = uniqueCandidates[0] || \"\";\n\nreturn {\n  json: {\n    ...base,\n    data: current.data || current.body || current.response || \"\",\n    finderCompanyUrl,\n    finderLinkFound: !!finderCompanyUrl,\n    finderNoResults: false,\n    finderBlocked,\n    finderLinkCandidates: uniqueCandidates.slice(0, 10),\n    finderSearchHtmlPreview: html.slice(0, 1500)\n  }\n};"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -232,7 +232,7 @@
         2200,
         200
       ],
-      "id": "a8ceaa79-7c7a-4443-be29-d549e24c0171",
+      "id": "c6256623-4ec2-4403-9b18-ac69cb2feba8",
       "name": "PARSE – Extract Finder Company URL"
     },
     {
@@ -267,7 +267,7 @@
         2420,
         200
       ],
-      "id": "1e6d2727-b7c1-450d-97f6-770d3a55493b",
+      "id": "40eaea40-daf3-4a6f-bb30-ea29b39e82d3",
       "name": "IF – Finder Company URL Found"
     },
     {
@@ -288,14 +288,14 @@
         2640,
         200
       ],
-      "id": "131af221-7eda-4a6b-8d67-7369142c7265",
+      "id": "5945a2dd-8ffe-4ef4-a0cc-9acf859d34fe",
       "name": "HTTP – Fetch Finder Company Page",
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const base = $('TRANSFORM – Build URLs').item.json || {};\nconst current = $json || {};\n\nconst asText = (value) => {\n  if (value === undefined || value === null) return \"\";\n  if (typeof value === \"string\") return value;\n  try {\n    return JSON.stringify(value);\n  } catch (e) {\n    return String(value);\n  }\n};\n\nconst finderRaw = asText(\n  current.data || current.body || current.response || current\n);\n\nreturn {\n  json: {\n    ...base,\n    finderRaw,\n    debug_storeFinder: {\n      keys: Object.keys(current || {}),\n      hasData: !!current.data,\n      hasBody: !!current.body,\n      preview: finderRaw.slice(0, 1000)\n    }\n  }\n};"
+        "jsCode": "const base = $('TRANSFORM – Build URLs').item.json || {};\nconst current = $json || {};\n\nconst asText = (value) => {\n  if (value === undefined || value === null) return \"\";\n  if (typeof value === \"string\") return value;\n  try {\n    return JSON.stringify(value);\n  } catch (e) {\n    return String(value);\n  }\n};\n\nconst finderRaw = current.finderCompanyUrl === '' ? '' : asText(\n  current.data || current.body || current.response || current\n);\n\nreturn {\n  json: {\n    ...base,\n    finderRaw,\n    debug_storeFinder: {\n      keys: Object.keys(current || {}),\n      hasData: !!current.data,\n      hasBody: !!current.body,\n      preview: finderRaw.slice(0, 1000)\n    }\n  }\n};"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -303,7 +303,7 @@
         2860,
         200
       ],
-      "id": "754ec680-5653-44de-8024-f6eeba05c9d4",
+      "id": "59f00b1b-bc90-405f-a2e4-8b1dbd7c5ee4",
       "name": "STORE – Save Finder Response"
     },
     {
@@ -324,14 +324,14 @@
         3080,
         200
       ],
-      "id": "ca1c85d5-65ca-4c3b-833f-573b06a7031f",
+      "id": "f5bcf2e2-97fc-4a6e-b85f-75bb29a50ce0",
       "name": "HTTP – Search Asiakastieto",
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const base = $('STORE – Save Finder Response').item.json || {};\nconst current = $json || {};\n\nconst asText = (value) => {\n  if (value === undefined || value === null) return \"\";\n  if (typeof value === \"string\") return value;\n  try {\n    return JSON.stringify(value);\n  } catch (e) {\n    return String(value);\n  }\n};\n\nconst html = asText(current.data || current.body || current.response || current);\n\nconst noResults =\n  /Hakusi ei tuottanut tuloksia/i.test(html) ||\n  /Ei hakutuloksia/i.test(html);\n\nif (noResults) {\n  return {\n    json: {\n      ...base,\n      asiakastietoCompanyUrl: \"\",\n      asiakastietoLinkFound: false,\n      asiakastietoNoResults: true,\n      asiakastietoLinkCandidates: [],\n      asiakastietoSearchHtmlPreview: html.slice(0, 1500)\n    }\n  };\n}\n\nconst hrefMatches = [\n  ...html.matchAll(/href=[\"']([^\"']+)[\"']/gi)\n].map(m => m[1]);\n\nconst toAbsoluteUrl = (href) => {\n  if (!href) return \"\";\n  if (href.startsWith(\"http\")) return href;\n  if (href.startsWith(\"/\")) return `https://www.asiakastieto.fi${href}`;\n  return \"\";\n};\n\nconst isValidCompanyPage = (url) => {\n  const u = String(url || \"\").toLowerCase().trim();\n  if (!u.startsWith(\"https://www.asiakastieto.fi/\")) return false;\n\n  const blockedPatterns = [\n    \"/web/fi/\",\n    \"/web/en/\",\n    \"/opensso/\",\n    \"/yritykset/haku\",\n    \"/yritykset/unohtuiko-salasana\",\n    \"/yritykset/rekisteroidy\",\n    \"/yritykset/tuotteet-ja-palvelut\",\n    \"/asiakastieto-yrityksena/\",\n    \"/palvelut-yrityksille/\",\n    \"/verkkokauppa/\",\n    \"/kuluttajille/\",\n    \"/kiinteisto-ja-huoneistotiedot/\",\n    \"/media/\",\n    \".css\",\n    \".js\",\n    \".png\",\n    \".jpg\",\n    \".jpeg\",\n    \".svg\",\n    \".webp\"\n  ];\n\n  if (blockedPatterns.some(p => u.includes(p))) return false;\n\n  \n  if (!u.includes(\"/yritykset/\")) return false;\n\n  const path = u.replace(\"https://www.asiakastieto.fi\", \"\");\n  const segments = path.split(\"/\").filter(Boolean);\n\n  \n  if (segments.length < 4) return false;\n\n  return true;\n};\n\nconst candidates = hrefMatches\n  .map(toAbsoluteUrl)\n  .filter(Boolean)\n  .filter(isValidCompanyPage);\n\nconst uniqueCandidates = [...new Set(candidates)];\nconst asiakastietoCompanyUrl = uniqueCandidates[0] || \"\";\n\nreturn {\n  json: {\n    ...base,\n    asiakastietoCompanyUrl,\n    asiakastietoLinkFound: !!asiakastietoCompanyUrl,\n    asiakastietoNoResults: false,\n    asiakastietoLinkCandidates: uniqueCandidates.slice(0, 10),\n    asiakastietoSearchHtmlPreview: html.slice(0, 1500)\n  }\n};"
+        "jsCode": "const base = $('STORE – Save Finder Response').item.json || {};\nconst current = $json || {};\n\nconst asText = (value) => {\n  if (value === undefined || value === null) return \"\";\n  if (typeof value === \"string\") return value;\n  try {\n    return JSON.stringify(value);\n  } catch (e) {\n    return String(value);\n  }\n};\n\nconst html = asText(current.data || current.body || current.response || current);\n\nconst asiakastietoBlocked = /awsWafCookieDomainList|gokuProps|captcha|cf-chl|challenge-platform|Access Denied|Request blocked|datadome/i.test(html);\nconst noResults = !asiakastietoBlocked && (\n  /Hakusi ei tuottanut tuloksia/i.test(html) ||\n  /Ei hakutuloksia/i.test(html));\n\nif (noResults) {\n  return {\n    json: {\n      ...base,\n      asiakastietoCompanyUrl: \"\",\n      asiakastietoLinkFound: false,\n      asiakastietoNoResults: true,\n      asiakastietoBlocked,\n      asiakastietoLinkCandidates: [],\n      asiakastietoSearchHtmlPreview: html.slice(0, 1500)\n    }\n  };\n}\n\nconst hrefMatches = [\n  ...html.matchAll(/href=[\"']([^\"']+)[\"']/gi)\n].map(m => m[1]);\n\nconst toAbsoluteUrl = (href) => {\n  if (!href) return \"\";\n  if (href.startsWith(\"http\")) return href;\n  if (href.startsWith(\"/\")) return `https://www.asiakastieto.fi${href}`;\n  return \"\";\n};\n\nconst isValidCompanyPage = (url) => {\n  const u = String(url || \"\").toLowerCase().trim();\n  if (!u.startsWith(\"https://www.asiakastieto.fi/\")) return false;\n\n  const blockedPatterns = [\n    \"/web/fi/\",\n    \"/web/en/\",\n    \"/opensso/\",\n    \"/yritykset/haku\",\n    \"/yritykset/unohtuiko-salasana\",\n    \"/yritykset/rekisteroidy\",\n    \"/yritykset/tuotteet-ja-palvelut\",\n    \"/asiakastieto-yrityksena/\",\n    \"/palvelut-yrityksille/\",\n    \"/verkkokauppa/\",\n    \"/kuluttajille/\",\n    \"/kiinteisto-ja-huoneistotiedot/\",\n    \"/media/\",\n    \".css\",\n    \".js\",\n    \".png\",\n    \".jpg\",\n    \".jpeg\",\n    \".svg\",\n    \".webp\"\n  ];\n\n  if (blockedPatterns.some(p => u.includes(p))) return false;\n\n  \n  if (!u.includes(\"/yritykset/\")) return false;\n  if (/[{}]|%7b|%7d/i.test(u)) return false;\n\n  const path = u.replace(\"https://www.asiakastieto.fi\", \"\");\n  const segments = path.split(\"/\").filter(Boolean);\n\n  \n  if (segments.length < 4) return false;\n\n  return true;\n};\n\nconst candidates = hrefMatches\n  .map(toAbsoluteUrl)\n  .filter(Boolean)\n  .filter(isValidCompanyPage);\n\nconst uniqueCandidates = [...new Set(candidates)];\nconst asiakastietoCompanyUrl = uniqueCandidates[0] || \"\";\n\nreturn {\n  json: {\n    ...base,\n    asiakastietoCompanyUrl,\n    asiakastietoLinkFound: !!asiakastietoCompanyUrl,\n    asiakastietoNoResults: false,\n    asiakastietoBlocked,\n    asiakastietoLinkCandidates: uniqueCandidates.slice(0, 10),\n    asiakastietoSearchHtmlPreview: html.slice(0, 1500)\n  }\n};"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -339,7 +339,7 @@
         3300,
         200
       ],
-      "id": "673a5983-1ec0-41d9-9581-2fb7d6cec8b2",
+      "id": "c861703c-0f9e-4eb8-b600-2f9d4174c6ee",
       "name": "PARSE – Extract Asiakastieto Company URL"
     },
     {
@@ -360,7 +360,7 @@
         3520,
         200
       ],
-      "id": "58079831-cb48-4757-b983-fc2f939269ab",
+      "id": "a0ada4d5-d8cb-4fa8-a48f-cfbb174ddb4b",
       "name": "HTTP – Fetch Asiakastieto Company Page",
       "onError": "continueRegularOutput"
     },
@@ -375,7 +375,7 @@
         3740,
         200
       ],
-      "id": "cefe14cd-d5ff-4d39-9018-f185c0ae7a59",
+      "id": "fd4dc5c1-66ae-4561-885a-3513764ccbb4",
       "name": "PARSE – Combine Company Search Responses"
     },
     {
@@ -389,50 +389,55 @@
         3960,
         200
       ],
-      "id": "3bfa3a58-0201-42c6-86e0-b53c465d2ca9",
+      "id": "70aad2cc-c188-4125-9490-6dd70a27d061",
       "name": "TRANSFORM – Normalize Fallback Candidates"
     },
     {
       "parameters": {
-        "modelId": {
-          "__rl": true,
-          "value": "gpt-4o-mini",
-          "mode": "list",
-          "cachedResultName": "GPT-4O-MINI"
-        },
-        "responses": {
-          "values": [
-            {
-              "content": "=Tehtävä:\nPoimi alla olevista tiedoista kohteen isännöitsijän tai isännöintiyhtiön yhteystiedot.\n\nKohteen tiedot:\n- Taloyhtiö: {{$json[\"Taloyhtiö\"]}}\n- Osoite: {{$json[\"Osoite\"]}}\n- Kaupunki: {{$json[\"Kaupunki\"]}}\n- Isännöitsijä ilmoituksessa: {{$json[\"Isännöitsijä\"]}}\n\nMahdolliset puhelimet:\n{{$json.fallbackCandidatePhones}}\n\nMahdolliset sähköpostit:\n{{$json.fallbackCandidateEmails}}\n\nMahdolliset nettisivut:\n{{$json.fallbackCandidateWebsites}}\n\nMahdollinen lähdevihje:\n{{$json.fallbackSourceHint}}\n\nTehtävä:\nPoimi alla olevista tiedoista kohteen isännöitsijän tai isännöintiyhtiön yhteystiedot.\n\nKäytä vain annettuja tietoja.\nÄlä keksi mitään.\nJos tietoa ei löydy varmasti, jätä kenttä tyhjäksi.\n\nKohteen tiedot:\n- Taloyhtiö: {{$json[\"Taloyhtiö\"]}}\n- Osoite: {{$json[\"Osoite\"]}}\n- Kaupunki: {{$json[\"Kaupunki\"]}}\n- Isännöitsijä ilmoituksessa: {{$json[\"Isännöitsijä\"]}}\n\nMahdolliset puhelimet:\n{{$json.fallbackCandidatePhones}}\n\nMahdolliset sähköpostit:\n{{$json.fallbackCandidateEmails}}\n\nMahdolliset nettisivut:\n{{$json.fallbackCandidateWebsites}}\n\nMahdollinen lähdevihje:\n{{$json.fallbackSourceHint}}\n\nPalauta VAIN validi JSON.\nÄlä käytä markdownia.\nÄlä lisää selityksiä.\nÄlä lisää koodiblokkia.\nÄlä kirjoita mitään ennen tai jälkeen JSONin.\n\nJos fallbackPrimaryPhone on annettu eikä se ole tyhjä, käytä sitä sellaisenaan kenttään fallback_in_puh.\nÄlä muuta puhelinnumeroa toiseen muotoon paitsi säilytä se luettavana.\nÄlä keksi puhelinnumeroa.\nJos sähköpostia ei löydy varmasti, jätä fallback_in_email tyhjäksi.\n\nOhita kaikki seuraavat verkkotunnukset, vaikka ne näkyisivät tekstissä:\nschema.org, ogp.me, twitter.com, facebook.com, instagram.com, linkedin.com, youtube.com, adform.net\n\nPalauta täsmälleen tässä muodossa:\n{\n  \"fallback_isannoitsija\": \"\",\n  \"fallback_isannointiyhtio\": \"\",\n  \"fallback_in_puh\": \"\",\n  \"fallback_in_email\": \"\",\n  \"fallback_source\": \"\",\n  \"fallback_confidence\": 0\n}\n\nSäännöt:\n- fallback_source voi olla vain \"finder\", \"asiakastieto\" tai \"\"\n- fallback_confidence on kokonaisluku 0-100\n- jos varmuus on heikko, käytä matalaa confidence-arvoa\n- jos et pysty päättelemään yhteystietoa varmasti, jätä kenttä tyhjäksi"
-            }
-          ]
-        },
-        "builtInTools": {},
-        "options": {}
+        "promptType": "define",
+        "text": "=Tehtävä:\nPoimi alla olevista tiedoista kohteen isännöitsijän tai isännöintiyhtiön yhteystiedot.\n\nKohteen tiedot:\n- Taloyhtiö: {{$json[\"Taloyhtiö\"]}}\n- Osoite: {{$json[\"Osoite\"]}}\n- Kaupunki: {{$json[\"Kaupunki\"]}}\n- Isännöitsijä ilmoituksessa: {{$json[\"Isännöitsijä\"]}}\n\nMahdolliset puhelimet:\n{{$json.fallbackCandidatePhones}}\n\nMahdolliset sähköpostit:\n{{$json.fallbackCandidateEmails}}\n\nMahdolliset nettisivut:\n{{$json.fallbackCandidateWebsites}}\n\nMahdollinen lähdevihje:\n{{$json.fallbackSourceHint}}\n\nTehtävä:\nPoimi alla olevista tiedoista kohteen isännöitsijän tai isännöintiyhtiön yhteystiedot.\n\nKäytä vain annettuja tietoja.\nÄlä keksi mitään.\nJos tietoa ei löydy varmasti, jätä kenttä tyhjäksi.\n\nKohteen tiedot:\n- Taloyhtiö: {{$json[\"Taloyhtiö\"]}}\n- Osoite: {{$json[\"Osoite\"]}}\n- Kaupunki: {{$json[\"Kaupunki\"]}}\n- Isännöitsijä ilmoituksessa: {{$json[\"Isännöitsijä\"]}}\n\nMahdolliset puhelimet:\n{{$json.fallbackCandidatePhones}}\n\nMahdolliset sähköpostit:\n{{$json.fallbackCandidateEmails}}\n\nMahdolliset nettisivut:\n{{$json.fallbackCandidateWebsites}}\n\nMahdollinen lähdevihje:\n{{$json.fallbackSourceHint}}\n\nPalauta VAIN validi JSON.\nÄlä käytä markdownia.\nÄlä lisää selityksiä.\nÄlä lisää koodiblokkia.\nÄlä kirjoita mitään ennen tai jälkeen JSONin.\n\nJos fallbackPrimaryPhone on annettu eikä se ole tyhjä, käytä sitä sellaisenaan kenttään fallback_in_puh.\nÄlä muuta puhelinnumeroa toiseen muotoon paitsi säilytä se luettavana.\nÄlä keksi puhelinnumeroa.\nJos sähköpostia ei löydy varmasti, jätä fallback_in_email tyhjäksi.\n\nOhita kaikki seuraavat verkkotunnukset, vaikka ne näkyisivät tekstissä:\nschema.org, ogp.me, twitter.com, facebook.com, instagram.com, linkedin.com, youtube.com, adform.net\n\nPalauta täsmälleen tässä muodossa:\n{\n  \"fallback_isannoitsija\": \"\",\n  \"fallback_isannointiyhtio\": \"\",\n  \"fallback_in_puh\": \"\",\n  \"fallback_in_email\": \"\",\n  \"fallback_source\": \"\",\n  \"fallback_confidence\": 0\n}\n\nSäännöt:\n- fallback_source voi olla vain \"finder\", \"asiakastieto\" tai \"\"\n- fallback_confidence on kokonaisluku 0-100\n- jos varmuus on heikko, käytä matalaa confidence-arvoa\n- jos et pysty päättelemään yhteystietoa varmasti, jätä kenttä tyhjäksi",
+        "options": {
+          "enableStreaming": false
+        }
       },
-      "type": "@n8n/n8n-nodes-langchain.openAi",
-      "typeVersion": 2.1,
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
       "position": [
         4180,
         200
       ],
-      "id": "16a80504-0262-46c7-9a4d-019bc0a07c73",
+      "id": "572ac93d-6d20-44b4-86f1-a37ce07b8089",
       "name": "AI – Extract Fallback Contact Info",
-      "credentials": {
-        "openAiApi": {
-          "id": "pJYgTk36FgV9XSMi",
-          "name": "OpenAi account"
-        }
-      },
-      "onError": "continueRegularOutput",
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 5000
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-haiku-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 4096
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        4180,
+        420
+      ],
+      "id": "e32fe885-4f64-4331-aaba-4850f18938f6",
+      "name": "MODEL – Claude (Extract Fallback Contact Info)",
+      "notes": "Valitse Anthropic-credential (Claude API -avain)."
     },
     {
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const base = $('TRANSFORM – Normalize Fallback Candidates').item.json || {};\nconst input = $json || {};\n\nconst raw =\n  input.output?.[0]?.content?.[0]?.text ||\n  input.text ||\n  input.response ||\n  input.content ||\n  input.message ||\n  \"\";\n\nlet cleaned = String(raw).trim()\n  .replace(/^```json\\s*/i, \"\")\n  .replace(/^```\\s*/i, \"\")\n  .replace(/```$/i, \"\")\n  .trim();\n\nlet parsed = {};\ntry {\n  parsed = JSON.parse(cleaned);\n} catch (e) {\n  parsed = { fallback_confidence: 0, parse_error: true };\n}\n\nconst normalizePhone = (value) => value ? String(value).replace(/[^\\d+]/g, \"\").trim() : \"\";\nconst normalizeEmail = (value) => value ? String(value).trim().toLowerCase() : \"\";\n\nconst fallbackPhone = normalizePhone(parsed.fallback_in_puh);\nconst fallbackEmail = normalizeEmail(parsed.fallback_in_email);\n\nreturn {\n  json: {\n    ...base,\n    fallback_isannoitsija: parsed.fallback_isannoitsija || \"\",\n    fallback_isannointiyhtio: parsed.fallback_isannointiyhtio || \"\",\n    fallback_in_puh: fallbackPhone,\n    fallback_in_email: fallbackEmail,\n    fallback_source: parsed.fallback_source || \"\",\n    fallback_confidence: Number(parsed.fallback_confidence || 0),\n    fallback_has_phone: !!fallbackPhone,\n    fallback_has_email: !!fallbackEmail,\n    fallback_has_any: !!fallbackPhone || !!fallbackEmail\n  }\n};\n"
+        "jsCode": "const base = $('TRANSFORM – Normalize Fallback Candidates').item.json || {};\nconst input = $json || {};\n\nconst raw =\n  (typeof input.output === 'string' ? input.output : '') ||\n  input.output?.[0]?.content?.[0]?.text ||\n  input.text ||\n  input.response ||\n  input.content ||\n  input.message ||\n  \"\";\n\nlet cleaned = String(raw).trim()\n  .replace(/^```json\\s*/i, \"\")\n  .replace(/^```\\s*/i, \"\")\n  .replace(/```$/i, \"\")\n  .trim();\n{\n  const j0 = cleaned.indexOf('{'), j1 = cleaned.lastIndexOf('}');\n  if (j0 >= 0 && j1 > j0) cleaned = cleaned.slice(j0, j1 + 1);\n}\n\nlet parsed = {};\ntry {\n  parsed = JSON.parse(cleaned);\n} catch (e) {\n  parsed = { fallback_confidence: 0, parse_error: true };\n}\n\nconst normalizePhone = (value) => value ? String(value).replace(/[^\\d+]/g, \"\").trim() : \"\";\nconst normalizeEmail = (value) => value ? String(value).trim().toLowerCase() : \"\";\n\nconst fallbackPhone = normalizePhone(parsed.fallback_in_puh);\nconst fallbackEmail = normalizeEmail(parsed.fallback_in_email);\n\nreturn {\n  json: {\n    ...base,\n    fallback_isannoitsija: parsed.fallback_isannoitsija || \"\",\n    fallback_isannointiyhtio: parsed.fallback_isannointiyhtio || \"\",\n    fallback_in_puh: fallbackPhone,\n    fallback_in_email: fallbackEmail,\n    fallback_source: parsed.fallback_source || \"\",\n    fallback_confidence: Number(parsed.fallback_confidence || 0),\n    fallback_has_phone: !!fallbackPhone,\n    fallback_has_email: !!fallbackEmail,\n    fallback_has_any: !!fallbackPhone || !!fallbackEmail,\n    fallback_ai_error: !!(parsed.parse_error || input.error),\n    fallback_ai_error_message: input.error ? String(input.error.message || input.error) : ''\n  }\n};\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -440,12 +445,12 @@
         4400,
         200
       ],
-      "id": "6bdd30c9-9531-455d-bd86-28e878e59cee",
+      "id": "b4c268ef-15dd-4e13-a222-b6bfd862e8a6",
       "name": "PARSE – Normalize Fallback Contact Data"
     },
     {
       "parameters": {
-        "jsCode": "const listing = $('LOOP – Listings').first().json;\nconst j = $input.first()?.json || {};\nconst s = v => (v === undefined || v === null) ? '' : String(v).trim();\nconst phone = s(j.fallback_in_puh) || s(j.fallbackPrimaryPhone);\nconst email = s(j.fallback_in_email);\nconst website = s(j.fallbackPrimaryWebsite);\nconst name = s(j.fallback_isannointiyhtio) || s(j.fallback_isannoitsija);\nconst found = !!(phone || email);\nconst body = found\n  ? { status: 'done', isannoitsija: name, phone, email, website, source: s(j.fallback_source) || s(j.fallbackSourceHint) || 'fallback' }\n  : { status: 'not_found' };\nreturn [{ json: { listing_id: listing.listing_id, crm_base_url: listing.crm_base_url, n8n_secret: listing.n8n_secret, body } }];\n"
+        "jsCode": "const listing = $('LOOP – Listings').first().json;\nconst j = $input.first()?.json || {};\nconst s = v => (v === undefined || v === null) ? '' : String(v).trim();\nconst out = node => {\n  try {\n    const o = $(node).first().json;\n    return o.ID === String(listing.listing_id) ? o : null;\n  } catch (e) { return null; }\n};\nconst finder = out('PARSE – Extract Finder Company URL');\nconst at = out('PARSE – Extract Asiakastieto Company URL');\n// Asiakastieto's search page renders its results in the browser (Angular): a page without a\n// company link and without its \"no results\" text was not searched, it just was not rendered.\nconst atUnusable = at && (at.asiakastietoBlocked === true\n  || (!at.asiakastietoLinkFound && at.asiakastietoNoResults !== true));\nif (finder && finder.finderBlocked === true && atUnusable) {\n  // Not \"not found\": neither source could actually be searched. Stop here; the CRM hands\n  // the claimed listings out again after LISTING_CLAIM_TIMEOUT_MINUTES.\n  throw new Error('Finder ja Asiakastieto estävät n8n:n pyynnöt (bottisuojaus) tai eivät palauta hakutuloksia. Ajo pysäytetty, kohteita ei merkitty.');\n}\n// The AI call failed or answered something that is not JSON: try again later (the CRM\n// counts the attempt), never report a result.\nif (j.fallback_ai_error) {\n  return [{ json: { listing_id: listing.listing_id, crm_base_url: listing.crm_base_url, n8n_secret: listing.n8n_secret,\n    body: { status: 'failed', error: 'AI-vastausta ei saatu: ' + (s(j.fallback_ai_error_message) || 'ei JSONia').slice(0, 300) } } }];\n}\n// Phone numbers of the directories themselves (page header/footer), never a manager's.\nconst DIRECTORY_PHONES = ['0102707200', '0102707300', '005099453'];\nconst digits = v => s(v).replace(/\\D/g, '').replace(/^358/, '0');\nconst isDirectoryPhone = v => DIRECTORY_PHONES.includes(digits(v));\nconst DIRECTORY_EMAIL = /@(asiakastieto|finder|enento|vainu|kauppalehti)\\./i;\n// Only what the AI read from the company pages. The regex candidates (fallbackPrimaryPhone,\n// fallbackPrimaryWebsite) are scraped from the whole page and include the directory's own\n// numbers and ad links: they are never saved.\nlet phone = s(j.fallback_in_puh);\nif (isDirectoryPhone(phone)) phone = '';\nlet email = s(j.fallback_in_email);\nif (DIRECTORY_EMAIL.test(email)) email = '';\nconst name = s(j.fallback_isannointiyhtio) || s(j.fallback_isannoitsija);\nconst found = !!(phone || email);\nconst body = found\n  ? { status: 'done', isannoitsija: name, phone, email, source: s(j.fallback_source) || s(j.fallbackSourceHint) || 'fallback' }\n  : { status: 'not_found' };\nreturn [{ json: { listing_id: listing.listing_id, crm_base_url: listing.crm_base_url, n8n_secret: listing.n8n_secret, body } }];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -453,7 +458,7 @@
         4620,
         200
       ],
-      "id": "7775680c-bcd4-4e27-b76e-7dc69eeb9b91",
+      "id": "10f77fee-93e8-4efb-8133-dee0cc751088",
       "name": "CODE – Build Contacts Body"
     },
     {
@@ -484,7 +489,7 @@
         4840,
         200
       ],
-      "id": "d1a8e42f-6119-45c0-87e7-e388743c499a",
+      "id": "1cf0ef55-8cbf-4056-8fd9-d071c24a56f2",
       "name": "HTTP – CRM Save Contacts",
       "retryOnFail": true,
       "maxTries": 3,
@@ -494,6 +499,17 @@
   ],
   "pinData": {},
   "connections": {
+    "MODEL – Claude (Extract Fallback Contact Info)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI – Extract Fallback Contact Info",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Every 30 minutes": {
       "main": [
         [
@@ -645,7 +661,7 @@
         ],
         [
           {
-            "node": "CODE – Build Contacts Body",
+            "node": "STORE – Save Finder Response",
             "type": "main",
             "index": 0
           }
