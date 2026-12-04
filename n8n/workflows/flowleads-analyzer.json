@@ -18,7 +18,7 @@
         0,
         0
       ],
-      "id": "ea59a7ea-8351-4afc-91dd-4bdffc5a778d",
+      "id": "0329bbe7-351e-4d94-96c3-eba1f846d5b3",
       "name": "Every 10 minutes"
     },
     {
@@ -29,7 +29,7 @@
         0,
         200
       ],
-      "id": "60488968-f44f-47e2-ad6f-135e9ccf8735",
+      "id": "a3d32ed3-d10a-4558-9d19-c04386397195",
       "name": "Manual Trigger"
     },
     {
@@ -37,13 +37,13 @@
         "assignments": {
           "assignments": [
             {
-              "id": "a12d0ac6-750b-4d3d-92bf-4b7f6617710f",
+              "id": "b3e9d3ef-a39f-4508-80f0-137baf1e395f",
               "name": "crm_base_url",
               "value": "https://flowleads.flowly.fi",
               "type": "string"
             },
             {
-              "id": "9ce6c08a-4a27-4178-8898-66c52dce8939",
+              "id": "f8daae1f-13b2-4868-a9d3-b77ff7e9b552",
               "name": "n8n_secret",
               "value": "VAIHDA_TAHAN_N8N_MASTER_SECRET",
               "type": "string"
@@ -58,7 +58,7 @@
         220,
         100
       ],
-      "id": "af8388ac-7712-43f1-9256-51a7d5abc885",
+      "id": "3720659a-5244-420f-977d-1439a87f46dd",
       "name": "SET – Config",
       "notes": "CRM-osoite ja sama arvo kuin Renderin N8N_MASTER_SECRET. Sama asetus on jokaisessa kolmessa workflowssa."
     },
@@ -72,7 +72,7 @@
         440,
         100
       ],
-      "id": "756d63b2-dfb5-4110-a4c6-8443708d340e",
+      "id": "8a4faa26-9a12-4c14-978a-78eef38316a9",
       "name": "CODE – Start"
     },
     {
@@ -103,7 +103,7 @@
         660,
         100
       ],
-      "id": "a36b35cd-a1ae-4aaa-9bdd-5bce28c9e097",
+      "id": "c445577c-ff5c-4e5c-ab4a-d303cd9252c3",
       "name": "HTTP – Claim Listings",
       "retryOnFail": true,
       "maxTries": 3,
@@ -119,7 +119,7 @@
         880,
         100
       ],
-      "id": "e1e79325-6020-43dc-8ffa-bc8b333e31de",
+      "id": "c7be6d60-6a4f-47c7-b385-92e75b552b12",
       "name": "CODE – Split Listings"
     },
     {
@@ -134,7 +134,7 @@
         1100,
         100
       ],
-      "id": "8590c503-3b4a-4acf-9d30-7854b9eda0b2",
+      "id": "d1c8d58d-23b4-46e2-b024-e229639bc6df",
       "name": "LOOP – Listings"
     },
     {
@@ -148,9 +148,9 @@
         1320,
         260
       ],
-      "id": "f9c19594-71a4-40a5-ba1e-0dedfba4613c",
+      "id": "8939d565-8574-47ef-9336-1d8addf477e7",
       "name": "WAIT – Rate Limit",
-      "webhookId": "0e1f329e-b592-45f0-a2e3-96747d5d6c09"
+      "webhookId": "44186d3c-1d3c-40ed-a4c4-10b0929c77d4"
     },
     {
       "parameters": {
@@ -163,7 +163,7 @@
           },
           "conditions": [
             {
-              "id": "f187a4aa-136d-4ac9-a752-3f54dd6f88f7",
+              "id": "ce964d8e-f364-4f63-a937-c7fd2201deed",
               "leftValue": "={{ $json.fetch_detail !== false }}",
               "rightValue": "",
               "operator": {
@@ -184,7 +184,7 @@
         1430,
         260
       ],
-      "id": "91da132f-e2d4-4155-8dc3-c23cb6e7101c",
+      "id": "ed71def2-88e8-44a4-b2fe-fa9fa26d3246",
       "name": "IF – Fetch Detail Page"
     },
     {
@@ -237,7 +237,7 @@
         1540,
         260
       ],
-      "id": "22d843f4-34b9-43b2-a088-fdd012a1deb3",
+      "id": "eba4c437-5db7-40f4-8a80-261ab8fd740d",
       "name": "HTTP – Fetch Listing Detail Page",
       "onError": "continueRegularOutput"
     },
@@ -251,7 +251,7 @@
         1760,
         260
       ],
-      "id": "f80a2192-f7c9-456f-b479-4df2ecdf5cbd",
+      "id": "7e06658a-0ff2-44e0-8df3-f2793addba1f",
       "name": "CODE – Build Analysis Prompt"
     },
     {
@@ -265,7 +265,7 @@
           },
           "conditions": [
             {
-              "id": "b9f16a53-019f-4b96-836e-17a18c9380a9",
+              "id": "4cbdb949-e98a-4633-8e44-b2066a410f47",
               "leftValue": "={{ $json.ok }}",
               "rightValue": "",
               "operator": {
@@ -286,7 +286,7 @@
         1980,
         260
       ],
-      "id": "d5e311e1-0091-4476-b5c6-133188ddecfa",
+      "id": "11581cf9-a473-4732-9d05-a3b3cb284e1c",
       "name": "IF – Page OK"
     },
     {
@@ -304,7 +304,7 @@
         2200,
         180
       ],
-      "id": "b19a54e4-16fa-4fde-92a0-841445e654f8",
+      "id": "097231fd-1bd6-4e22-9736-7c7c8f2a374e",
       "name": "AI – Analyze Listing",
       "retryOnFail": true,
       "maxTries": 3,
@@ -329,7 +329,7 @@
         2200,
         400
       ],
-      "id": "68224d13-57ba-4adc-ac71-9443b560412b",
+      "id": "4593e08f-c9f4-4cb5-b805-aba715bfab2e",
       "name": "MODEL – Claude (Analyze Listing)",
       "notes": "Valitse Anthropic-credential (Claude API -avain)."
     },
@@ -343,7 +343,7 @@
         2420,
         260
       ],
-      "id": "84b5f41c-aefd-423e-95bd-a941d86a0825",
+      "id": "5e23bf6c-1a99-4e76-aa31-0a08f291aba0",
       "name": "CODE – Parse Analysis"
     },
     {
@@ -374,7 +374,7 @@
         2640,
         260
       ],
-      "id": "c5f60a94-1e22-4a5d-a4b4-8918295e2e21",
+      "id": "03ab137b-cf08-4bae-96b2-7f4c9a49e07b",
       "name": "HTTP – CRM Save Analysis",
       "retryOnFail": true,
       "maxTries": 3,
@@ -391,7 +391,7 @@
         1320,
         -80
       ],
-      "id": "6e32ded9-0adb-447a-83fe-3518a3aedfc6",
+      "id": "13e867ad-93ec-4c38-808d-147411b22508",
       "name": "CODE – More To Claim"
     },
     {
@@ -405,7 +405,7 @@
           },
           "conditions": [
             {
-              "id": "018fcf07-3ec8-47df-9dd9-0749285f3820",
+              "id": "93a3ef7c-2e7e-45c6-9d2b-b43bf37d288c",
               "leftValue": "={{ $json.more }}",
               "rightValue": "",
               "operator": {
@@ -426,7 +426,7 @@
         1540,
         -80
       ],
-      "id": "f9691a22-e3ec-4b08-96fd-01511ad3d028",
+      "id": "12217f4b-a476-45b3-8e65-6a9f95e0c2d0",
       "name": "IF – Claim Again"
     }
   ],

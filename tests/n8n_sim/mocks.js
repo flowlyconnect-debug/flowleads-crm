@@ -59,6 +59,10 @@ exports.http = ({ url }) => {
       };
     }
   }
+  // AWS WAF challenge page, as Finder answered n8n Cloud in 12/2026
+  const WAF = { status: 202, text: '<html><head><script>window.awsWafCookieDomainList = []; window.gokuProps = {};</script></head><body></body></html>' };
+  if (u.hostname === 'www.finder.fi' && (process.env.MOCK_FINDER_BLOCKED || process.env.MOCK_DIRECTORY_BLOCKED)) return WAF;
+  if (u.hostname === 'www.asiakastieto.fi' && process.env.MOCK_DIRECTORY_BLOCKED) return WAF;
   if (u.hostname === 'www.finder.fi') {
     if (u.pathname === '/search') {
       return { status: 200, text: '<a href="/Isännöinti/Avaimeton+Isännöinti+Oy/Espoo/9999">Avaimeton Isännöinti Oy</a>' };

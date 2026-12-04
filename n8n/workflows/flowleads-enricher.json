@@ -18,7 +18,7 @@
         0,
         0
       ],
-      "id": "b10ec767-66ef-4ac3-aa0b-9f47625d6e88",
+      "id": "3c543b46-7e81-4190-9a39-c864b90baa8e",
       "name": "Every 30 minutes"
     },
     {
@@ -29,7 +29,7 @@
         0,
         200
       ],
-      "id": "024f4998-ea0d-4147-8f55-ecebe8050a9d",
+      "id": "33deb5eb-0030-4b7c-bbf4-8e91a7116d7f",
       "name": "Manual Trigger"
     },
     {
@@ -37,13 +37,13 @@
         "assignments": {
           "assignments": [
             {
-              "id": "f0b8012c-01f6-4346-b143-0611715a9aaf",
+              "id": "00b0246c-da64-4e57-b314-d3692ac72425",
               "name": "crm_base_url",
               "value": "https://flowleads.flowly.fi",
               "type": "string"
             },
             {
-              "id": "cf003877-c0ef-4827-bf7e-6a46f2867d5d",
+              "id": "eb8903b9-f881-4a80-9899-e34ee935047c",
               "name": "n8n_secret",
               "value": "VAIHDA_TAHAN_N8N_MASTER_SECRET",
               "type": "string"
@@ -58,7 +58,7 @@
         220,
         100
       ],
-      "id": "068a8d0b-c112-4e92-a61a-d5816cc27229",
+      "id": "ec3b467a-3483-4d8d-b2e6-c198b470460d",
       "name": "SET – Config",
       "notes": "CRM-osoite ja sama arvo kuin Renderin N8N_MASTER_SECRET. Sama asetus on jokaisessa kolmessa workflowssa."
     },
@@ -90,7 +90,7 @@
         440,
         100
       ],
-      "id": "9a8767ea-4aa0-404c-a6c4-028570b8f60f",
+      "id": "289c647a-bc3c-4dbd-8e30-6b9395eae0f3",
       "name": "HTTP – Claim Contacts",
       "retryOnFail": true,
       "maxTries": 3,
@@ -106,7 +106,7 @@
         660,
         100
       ],
-      "id": "dc8cb698-9793-425f-9325-8ea64f940c65",
+      "id": "4a9b507c-a26b-4c1a-9d04-89c96af841b4",
       "name": "CODE – Split Listings"
     },
     {
@@ -119,7 +119,7 @@
         880,
         100
       ],
-      "id": "20e7b7e4-3ba2-4a90-a283-629e80dfbc23",
+      "id": "eebba1ae-e23f-4029-b485-58dea7a774d3",
       "name": "LOOP – Listings"
     },
     {
@@ -133,7 +133,7 @@
         1100,
         200
       ],
-      "id": "52bd3b94-59fd-4697-a2bd-52143df8101b",
+      "id": "7bb18f12-3a90-454c-9292-bd05ee9d83b4",
       "name": "CODE – Map Listing"
     },
     {
@@ -147,7 +147,7 @@
         1320,
         200
       ],
-      "id": "e22b0a5d-784f-45aa-8d50-f1a0f92e7342",
+      "id": "ed9125c7-fb0f-423c-aa8e-2f34e62f2500",
       "name": "TRANSFORM – Build Company Search Query"
     },
     {
@@ -161,7 +161,7 @@
         1540,
         200
       ],
-      "id": "4824fb81-7feb-4b94-9c49-d891dc95f2d1",
+      "id": "f03dff74-c1b6-4ace-8347-b71e7e889d08",
       "name": "TRANSFORM – Build URLs"
     },
     {
@@ -196,7 +196,7 @@
         1760,
         200
       ],
-      "id": "c8611783-0723-4387-854a-7348f703dd8a",
+      "id": "b6a50a65-3068-4b0c-a3ce-631bd0176494",
       "name": "IF – Finder Search Enabled"
     },
     {
@@ -217,14 +217,14 @@
         1980,
         200
       ],
-      "id": "4068daa2-ee7c-4f1e-aab7-3ecbe431d07b",
+      "id": "abf3cff5-39bd-451e-b79c-d2594e465b35",
       "name": "HTTP – Search Finder.fi",
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const base = $('TRANSFORM – Build URLs').item.json || {};\nconst current = $json || {};\n\nconst asText = (value) => {\n  if (value === undefined || value === null) return \"\";\n  if (typeof value === \"string\") return value;\n  try {\n    return JSON.stringify(value);\n  } catch (e) {\n    return String(value);\n  }\n};\n\nconst html = asText(current.data || current.body || current.response || current);\n\n\nconst noResults =\n  /Haullasi ei löytynyt tietoja/i.test(html) ||\n  /Kaikki hakutulokset\\s*0/i.test(html) ||\n  /Yritykset\\s*0/i.test(html);\n\nif (noResults) {\n  return {\n    json: {\n      ...base,\n      data: current.data || current.body || current.response || \"\",\n      finderCompanyUrl: \"\",\n      finderLinkFound: false,\n      finderNoResults: true,\n      finderLinkCandidates: [],\n      finderSearchHtmlPreview: html.slice(0, 1500)\n    }\n  };\n}\n\n\nconst hrefMatches = [\n  ...html.matchAll(/href=[\"']([^\"']+)[\"']/gi)\n].map(m => m[1]);\n\nconst candidates = hrefMatches\n  .map(href => href.startsWith(\"http\") ? href : `https://www.finder.fi${href}`)\n  .filter(url => {\n    const u = url.toLowerCase();\n\n    if (!u.startsWith(\"https://www.finder.fi/\")) return false;\n    if (u.includes(\"/search?\")) return false;\n    if (u.includes(\"/fonts/\")) return false;\n    if (u.includes(\".css\")) return false;\n    if (u.includes(\".js\")) return false;\n    if (u.includes(\".png\")) return false;\n    if (u.includes(\".jpg\")) return false;\n    if (u.includes(\".jpeg\")) return false;\n    if (u.includes(\".svg\")) return false;\n    if (u.includes(\".webp\")) return false;\n    if (u.includes(\"/kartta\")) return false;\n    if (u.includes(\"/hakemistot\")) return false;\n\n    const path = u.replace(\"https://www.finder.fi\", \"\");\n    const segments = path.split(\"/\").filter(Boolean);\n\n    \n    return segments.length >= 2;\n  });\n\nconst uniqueCandidates = [...new Set(candidates)];\nconst finderCompanyUrl = uniqueCandidates[0] || \"\";\n\nreturn {\n  json: {\n    ...base,\n    data: current.data || current.body || current.response || \"\",\n    finderCompanyUrl,\n    finderLinkFound: !!finderCompanyUrl,\n    finderNoResults: false,\n    finderLinkCandidates: uniqueCandidates.slice(0, 10),\n    finderSearchHtmlPreview: html.slice(0, 1500)\n  }\n};"
+        "jsCode": "const base = $('TRANSFORM – Build URLs').item.json || {};\nconst current = $json || {};\n\nconst asText = (value) => {\n  if (value === undefined || value === null) return \"\";\n  if (typeof value === \"string\") return value;\n  try {\n    return JSON.stringify(value);\n  } catch (e) {\n    return String(value);\n  }\n};\n\nconst html = asText(current.data || current.body || current.response || current);\n\n\nconst finderBlocked = /awsWafCookieDomainList|gokuProps|captcha|cf-chl|challenge-platform|Access Denied|Request blocked|datadome/i.test(html);\nconst noResults = !finderBlocked && (\n  /Haullasi ei löytynyt tietoja/i.test(html) ||\n  /Kaikki hakutulokset\\s*0/i.test(html) ||\n  /Yritykset\\s*0/i.test(html));\n\nif (noResults) {\n  return {\n    json: {\n      ...base,\n      data: current.data || current.body || current.response || \"\",\n      finderCompanyUrl: \"\",\n      finderLinkFound: false,\n      finderNoResults: true,\n      finderBlocked,\n      finderLinkCandidates: [],\n      finderSearchHtmlPreview: html.slice(0, 1500)\n    }\n  };\n}\n\n\nconst hrefMatches = [\n  ...html.matchAll(/href=[\"']([^\"']+)[\"']/gi)\n].map(m => m[1]);\n\nconst candidates = hrefMatches\n  .map(href => href.startsWith(\"http\") ? href : `https://www.finder.fi${href}`)\n  .filter(url => {\n    const u = url.toLowerCase();\n\n    if (!u.startsWith(\"https://www.finder.fi/\")) return false;\n    if (u.includes(\"/search?\")) return false;\n    if (u.includes(\"/fonts/\")) return false;\n    if (u.includes(\".css\")) return false;\n    if (u.includes(\".js\")) return false;\n    if (u.includes(\".png\")) return false;\n    if (u.includes(\".jpg\")) return false;\n    if (u.includes(\".jpeg\")) return false;\n    if (u.includes(\".svg\")) return false;\n    if (u.includes(\".webp\")) return false;\n    if (u.includes(\"/kartta\")) return false;\n    if (u.includes(\"/hakemistot\")) return false;\n\n    const path = u.replace(\"https://www.finder.fi\", \"\");\n    const segments = path.split(\"/\").filter(Boolean);\n\n    \n    return segments.length >= 2;\n  });\n\nconst uniqueCandidates = [...new Set(candidates)];\nconst finderCompanyUrl = uniqueCandidates[0] || \"\";\n\nreturn {\n  json: {\n    ...base,\n    data: current.data || current.body || current.response || \"\",\n    finderCompanyUrl,\n    finderLinkFound: !!finderCompanyUrl,\n    finderNoResults: false,\n    finderBlocked,\n    finderLinkCandidates: uniqueCandidates.slice(0, 10),\n    finderSearchHtmlPreview: html.slice(0, 1500)\n  }\n};"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -232,7 +232,7 @@
         2200,
         200
       ],
-      "id": "052c3df4-5282-478e-b741-3412b951b5c5",
+      "id": "0312cf76-6d5a-4d97-a629-916d51885695",
       "name": "PARSE – Extract Finder Company URL"
     },
     {
@@ -267,7 +267,7 @@
         2420,
         200
       ],
-      "id": "bdd9973a-e9de-487a-b300-7d80570c3fa8",
+      "id": "64bc7257-d17f-4d06-a630-25d3376586c2",
       "name": "IF – Finder Company URL Found"
     },
     {
@@ -288,14 +288,14 @@
         2640,
         200
       ],
-      "id": "95bc30c8-d1ce-4934-a4cf-c456c694c103",
+      "id": "53fe31df-5f37-4781-be42-1f0c40698cac",
       "name": "HTTP – Fetch Finder Company Page",
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const base = $('TRANSFORM – Build URLs').item.json || {};\nconst current = $json || {};\n\nconst asText = (value) => {\n  if (value === undefined || value === null) return \"\";\n  if (typeof value === \"string\") return value;\n  try {\n    return JSON.stringify(value);\n  } catch (e) {\n    return String(value);\n  }\n};\n\nconst finderRaw = asText(\n  current.data || current.body || current.response || current\n);\n\nreturn {\n  json: {\n    ...base,\n    finderRaw,\n    debug_storeFinder: {\n      keys: Object.keys(current || {}),\n      hasData: !!current.data,\n      hasBody: !!current.body,\n      preview: finderRaw.slice(0, 1000)\n    }\n  }\n};"
+        "jsCode": "const base = $('TRANSFORM – Build URLs').item.json || {};\nconst current = $json || {};\n\nconst asText = (value) => {\n  if (value === undefined || value === null) return \"\";\n  if (typeof value === \"string\") return value;\n  try {\n    return JSON.stringify(value);\n  } catch (e) {\n    return String(value);\n  }\n};\n\nconst finderRaw = current.finderCompanyUrl === '' ? '' : asText(\n  current.data || current.body || current.response || current\n);\n\nreturn {\n  json: {\n    ...base,\n    finderRaw,\n    debug_storeFinder: {\n      keys: Object.keys(current || {}),\n      hasData: !!current.data,\n      hasBody: !!current.body,\n      preview: finderRaw.slice(0, 1000)\n    }\n  }\n};"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -303,7 +303,7 @@
         2860,
         200
       ],
-      "id": "a5695811-0a53-4ea1-9268-b06893230107",
+      "id": "690544d1-d1c7-42b0-88ac-fb29ee492d0d",
       "name": "STORE – Save Finder Response"
     },
     {
@@ -324,14 +324,14 @@
         3080,
         200
       ],
-      "id": "79cae90e-e9b8-49dd-91dc-d2f016c5c416",
+      "id": "6e1c2c13-7a88-4399-8bc0-674a0b8eff79",
       "name": "HTTP – Search Asiakastieto",
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const base = $('STORE – Save Finder Response').item.json || {};\nconst current = $json || {};\n\nconst asText = (value) => {\n  if (value === undefined || value === null) return \"\";\n  if (typeof value === \"string\") return value;\n  try {\n    return JSON.stringify(value);\n  } catch (e) {\n    return String(value);\n  }\n};\n\nconst html = asText(current.data || current.body || current.response || current);\n\nconst noResults =\n  /Hakusi ei tuottanut tuloksia/i.test(html) ||\n  /Ei hakutuloksia/i.test(html);\n\nif (noResults) {\n  return {\n    json: {\n      ...base,\n      asiakastietoCompanyUrl: \"\",\n      asiakastietoLinkFound: false,\n      asiakastietoNoResults: true,\n      asiakastietoLinkCandidates: [],\n      asiakastietoSearchHtmlPreview: html.slice(0, 1500)\n    }\n  };\n}\n\nconst hrefMatches = [\n  ...html.matchAll(/href=[\"']([^\"']+)[\"']/gi)\n].map(m => m[1]);\n\nconst toAbsoluteUrl = (href) => {\n  if (!href) return \"\";\n  if (href.startsWith(\"http\")) return href;\n  if (href.startsWith(\"/\")) return `https://www.asiakastieto.fi${href}`;\n  return \"\";\n};\n\nconst isValidCompanyPage = (url) => {\n  const u = String(url || \"\").toLowerCase().trim();\n  if (!u.startsWith(\"https://www.asiakastieto.fi/\")) return false;\n\n  const blockedPatterns = [\n    \"/web/fi/\",\n    \"/web/en/\",\n    \"/opensso/\",\n    \"/yritykset/haku\",\n    \"/yritykset/unohtuiko-salasana\",\n    \"/yritykset/rekisteroidy\",\n    \"/yritykset/tuotteet-ja-palvelut\",\n    \"/asiakastieto-yrityksena/\",\n    \"/palvelut-yrityksille/\",\n    \"/verkkokauppa/\",\n    \"/kuluttajille/\",\n    \"/kiinteisto-ja-huoneistotiedot/\",\n    \"/media/\",\n    \".css\",\n    \".js\",\n    \".png\",\n    \".jpg\",\n    \".jpeg\",\n    \".svg\",\n    \".webp\"\n  ];\n\n  if (blockedPatterns.some(p => u.includes(p))) return false;\n\n  \n  if (!u.includes(\"/yritykset/\")) return false;\n\n  const path = u.replace(\"https://www.asiakastieto.fi\", \"\");\n  const segments = path.split(\"/\").filter(Boolean);\n\n  \n  if (segments.length < 4) return false;\n\n  return true;\n};\n\nconst candidates = hrefMatches\n  .map(toAbsoluteUrl)\n  .filter(Boolean)\n  .filter(isValidCompanyPage);\n\nconst uniqueCandidates = [...new Set(candidates)];\nconst asiakastietoCompanyUrl = uniqueCandidates[0] || \"\";\n\nreturn {\n  json: {\n    ...base,\n    asiakastietoCompanyUrl,\n    asiakastietoLinkFound: !!asiakastietoCompanyUrl,\n    asiakastietoNoResults: false,\n    asiakastietoLinkCandidates: uniqueCandidates.slice(0, 10),\n    asiakastietoSearchHtmlPreview: html.slice(0, 1500)\n  }\n};"
+        "jsCode": "const base = $('STORE – Save Finder Response').item.json || {};\nconst current = $json || {};\n\nconst asText = (value) => {\n  if (value === undefined || value === null) return \"\";\n  if (typeof value === \"string\") return value;\n  try {\n    return JSON.stringify(value);\n  } catch (e) {\n    return String(value);\n  }\n};\n\nconst html = asText(current.data || current.body || current.response || current);\n\nconst asiakastietoBlocked = /awsWafCookieDomainList|gokuProps|captcha|cf-chl|challenge-platform|Access Denied|Request blocked|datadome/i.test(html);\nconst noResults = !asiakastietoBlocked && (\n  /Hakusi ei tuottanut tuloksia/i.test(html) ||\n  /Ei hakutuloksia/i.test(html));\n\nif (noResults) {\n  return {\n    json: {\n      ...base,\n      asiakastietoCompanyUrl: \"\",\n      asiakastietoLinkFound: false,\n      asiakastietoNoResults: true,\n      asiakastietoBlocked,\n      asiakastietoLinkCandidates: [],\n      asiakastietoSearchHtmlPreview: html.slice(0, 1500)\n    }\n  };\n}\n\nconst hrefMatches = [\n  ...html.matchAll(/href=[\"']([^\"']+)[\"']/gi)\n].map(m => m[1]);\n\nconst toAbsoluteUrl = (href) => {\n  if (!href) return \"\";\n  if (href.startsWith(\"http\")) return href;\n  if (href.startsWith(\"/\")) return `https://www.asiakastieto.fi${href}`;\n  return \"\";\n};\n\nconst isValidCompanyPage = (url) => {\n  const u = String(url || \"\").toLowerCase().trim();\n  if (!u.startsWith(\"https://www.asiakastieto.fi/\")) return false;\n\n  const blockedPatterns = [\n    \"/web/fi/\",\n    \"/web/en/\",\n    \"/opensso/\",\n    \"/yritykset/haku\",\n    \"/yritykset/unohtuiko-salasana\",\n    \"/yritykset/rekisteroidy\",\n    \"/yritykset/tuotteet-ja-palvelut\",\n    \"/asiakastieto-yrityksena/\",\n    \"/palvelut-yrityksille/\",\n    \"/verkkokauppa/\",\n    \"/kuluttajille/\",\n    \"/kiinteisto-ja-huoneistotiedot/\",\n    \"/media/\",\n    \".css\",\n    \".js\",\n    \".png\",\n    \".jpg\",\n    \".jpeg\",\n    \".svg\",\n    \".webp\"\n  ];\n\n  if (blockedPatterns.some(p => u.includes(p))) return false;\n\n  \n  if (!u.includes(\"/yritykset/\")) return false;\n\n  const path = u.replace(\"https://www.asiakastieto.fi\", \"\");\n  const segments = path.split(\"/\").filter(Boolean);\n\n  \n  if (segments.length < 4) return false;\n\n  return true;\n};\n\nconst candidates = hrefMatches\n  .map(toAbsoluteUrl)\n  .filter(Boolean)\n  .filter(isValidCompanyPage);\n\nconst uniqueCandidates = [...new Set(candidates)];\nconst asiakastietoCompanyUrl = uniqueCandidates[0] || \"\";\n\nreturn {\n  json: {\n    ...base,\n    asiakastietoCompanyUrl,\n    asiakastietoLinkFound: !!asiakastietoCompanyUrl,\n    asiakastietoNoResults: false,\n    asiakastietoBlocked,\n    asiakastietoLinkCandidates: uniqueCandidates.slice(0, 10),\n    asiakastietoSearchHtmlPreview: html.slice(0, 1500)\n  }\n};"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -339,7 +339,7 @@
         3300,
         200
       ],
-      "id": "03957808-c3dd-45a0-9773-2575061015bf",
+      "id": "353b1a05-c250-4344-ae08-d59912ceb49a",
       "name": "PARSE – Extract Asiakastieto Company URL"
     },
     {
@@ -360,7 +360,7 @@
         3520,
         200
       ],
-      "id": "69178d2d-c0b4-44bc-b197-da958216be45",
+      "id": "e3a659f4-d818-4a15-bd7a-5c9fc5528ebf",
       "name": "HTTP – Fetch Asiakastieto Company Page",
       "onError": "continueRegularOutput"
     },
@@ -375,7 +375,7 @@
         3740,
         200
       ],
-      "id": "0d24357f-7a1c-42a1-942f-d210ca7e75d4",
+      "id": "2922d521-e2b5-4157-afca-88a81df5ad40",
       "name": "PARSE – Combine Company Search Responses"
     },
     {
@@ -389,7 +389,7 @@
         3960,
         200
       ],
-      "id": "b68c7e5e-7b14-435a-9ca9-49efe921cbcf",
+      "id": "d25a862e-313e-4b7a-88c4-fce54b71c7dc",
       "name": "TRANSFORM – Normalize Fallback Candidates"
     },
     {
@@ -406,7 +406,7 @@
         4180,
         200
       ],
-      "id": "7bea6f05-ab50-48c4-90e4-6b525a2f2ea8",
+      "id": "0f64a313-d437-443d-b283-c18302e38064",
       "name": "AI – Extract Fallback Contact Info",
       "retryOnFail": true,
       "maxTries": 3,
@@ -431,7 +431,7 @@
         4180,
         420
       ],
-      "id": "1b0477f4-5615-4600-a56c-fdf8242edb13",
+      "id": "6bc5621f-c163-4a8f-ae5c-c0e27aaf5942",
       "name": "MODEL – Claude (Extract Fallback Contact Info)",
       "notes": "Valitse Anthropic-credential (Claude API -avain)."
     },
@@ -446,12 +446,12 @@
         4400,
         200
       ],
-      "id": "0042e6f0-3940-46c7-b106-53c4506ed6c6",
+      "id": "947c1e80-cdf6-4b3f-b833-d01bb6d290de",
       "name": "PARSE – Normalize Fallback Contact Data"
     },
     {
       "parameters": {
-        "jsCode": "const listing = $('LOOP – Listings').first().json;\nconst j = $input.first()?.json || {};\nconst s = v => (v === undefined || v === null) ? '' : String(v).trim();\nconst phone = s(j.fallback_in_puh) || s(j.fallbackPrimaryPhone);\nconst email = s(j.fallback_in_email);\nconst website = s(j.fallbackPrimaryWebsite);\nconst name = s(j.fallback_isannointiyhtio) || s(j.fallback_isannoitsija);\nconst found = !!(phone || email);\nconst body = found\n  ? { status: 'done', isannoitsija: name, phone, email, website, source: s(j.fallback_source) || s(j.fallbackSourceHint) || 'fallback' }\n  : { status: 'not_found' };\nreturn [{ json: { listing_id: listing.listing_id, crm_base_url: listing.crm_base_url, n8n_secret: listing.n8n_secret, body } }];\n"
+        "jsCode": "const listing = $('LOOP – Listings').first().json;\nconst j = $input.first()?.json || {};\nconst s = v => (v === undefined || v === null) ? '' : String(v).trim();\nconst flag = (node, key) => {\n  try {\n    const o = $(node).first().json;\n    return o.ID === String(listing.listing_id) && o[key] === true;\n  } catch (e) { return false; }\n};\nif (flag('PARSE – Extract Finder Company URL', 'finderBlocked')\n    && flag('PARSE – Extract Asiakastieto Company URL', 'asiakastietoBlocked')) {\n  // Not \"not found\": both sources answered with a bot-protection page. Stop here; the\n  // CRM hands the claimed listings out again after LISTING_CLAIM_TIMEOUT_MINUTES.\n  throw new Error('Finder ja Asiakastieto estävät n8n:n pyynnöt (bottisuojaus). Ajo pysäytetty, kohteita ei merkitty.');\n}\nconst phone = s(j.fallback_in_puh) || s(j.fallbackPrimaryPhone);\nconst email = s(j.fallback_in_email);\nconst website = s(j.fallbackPrimaryWebsite);\nconst name = s(j.fallback_isannointiyhtio) || s(j.fallback_isannoitsija);\nconst found = !!(phone || email);\nconst body = found\n  ? { status: 'done', isannoitsija: name, phone, email, website, source: s(j.fallback_source) || s(j.fallbackSourceHint) || 'fallback' }\n  : { status: 'not_found' };\nreturn [{ json: { listing_id: listing.listing_id, crm_base_url: listing.crm_base_url, n8n_secret: listing.n8n_secret, body } }];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -459,7 +459,7 @@
         4620,
         200
       ],
-      "id": "f3c9f83b-98b6-42e0-a29a-f35add4a4dbd",
+      "id": "b94512c4-a496-4eb0-8cb6-aa9c02d45d89",
       "name": "CODE – Build Contacts Body"
     },
     {
@@ -490,7 +490,7 @@
         4840,
         200
       ],
-      "id": "e45f32f1-985e-4e67-91f1-acd3525edbbe",
+      "id": "3965c069-1bbd-4df5-af9c-fd35b2f702a4",
       "name": "HTTP – CRM Save Contacts",
       "retryOnFail": true,
       "maxTries": 3,
@@ -662,7 +662,7 @@
         ],
         [
           {
-            "node": "CODE – Build Contacts Body",
+            "node": "STORE – Save Finder Response",
             "type": "main",
             "index": 0
           }

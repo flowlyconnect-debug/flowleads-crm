@@ -72,7 +72,7 @@ def _workflow_with_config(name, base_url, tmp_path):
     return out
 
 
-def _run(name, base_url, tmp_path, env=None):
+def _run(name, base_url, tmp_path, env=None, expect_ok=True):
     path = _workflow_with_config(name, base_url, tmp_path)
     proc = subprocess.run(
         [NODE, str(SIM / "executor.js"), str(path), base_url, str(SIM / "mocks.js")],
@@ -85,7 +85,7 @@ def _run(name, base_url, tmp_path, env=None):
     lines = [l for l in proc.stdout.splitlines() if l.startswith("{")]
     assert lines, f"no output from executor: {proc.stdout}\n{proc.stderr}"
     result = json.loads(lines[-1])
-    assert result["ok"], json.dumps(result, ensure_ascii=False, indent=1)
+    assert result["ok"] is expect_ok, json.dumps(result, ensure_ascii=False, indent=1)
     return result
 
 
@@ -234,3 +234,59 @@ def test_analyzer_analyses_imported_text_without_fetching_a_page(live_crm, tmp_p
         assert [r.remonttityyppi for r in listing.renovations] == ["Lukkoremontti / kulunvalvonta"]
         lead = Lead.query.filter_by(organization_id=org_id).one()
         assert lead.source == "import"
+
+
+def _pending_contact_listing(app):
+    """An imported, typed listing that a profile matched and that has no contacts."""
+    from app.extensions import db
+    from app.listings.import_services import import_listings
+    from app.listings.models import Listing
+    from app.search.models import SearchProfile
+    from app.users.services import create_organization
+
+    with app.app_context():
+        org = create_organization("Contacts Org", "contacts-org")
+        db.session.flush()
+        db.session.add(
+            SearchProfile(organization_id=org.id, name="Lukot", remonttityyppi="Lukkoremontti / kulunvalvonta",
+                          regions=["Uusimaa"], source="oikotie", is_active=True, needs_rematch=False,
+                          daily_lead_limit=0)
+        )
+        db.session.commit()
+        import_listings([{
+            "taloyhtio": "As Oy Avaimeton", "osoite": "Lukkotie 2", "kaupunki": "Espoo", "maakunta": "Uusimaa",
+            "remonttityyppi": "Lukkoremontti / kulunvalvonta", "isannoitsija": "Avaimeton Isännöinti Oy",
+        }])
+        listing = Listing.query.one()
+        assert listing.contact_status == "pending"
+        return listing.id
+
+
+def test_enricher_uses_asiakastieto_when_finder_shows_a_bot_check(live_crm, tmp_path):
+    """Finder answered n8n Cloud with an AWS WAF page (12/2026): that is not "no results",
+    and Asiakastieto is still searched."""
+    app, base = live_crm
+    from app.extensions import db
+    from app.listings.models import Listing
+
+    listing_id = _pending_contact_listing(app)
+    run = _run("flowleads-enricher.json", base, tmp_path, env={"MOCK_FINDER_BLOCKED": "1"})
+    assert run["runs"].get("HTTP – Fetch Finder Company Page", 0) == 0
+    assert run["runs"]["HTTP – Search Asiakastieto"] == 1
+    with app.app_context():
+        listing = db.session.get(Listing, listing_id)
+        assert listing.contact_status == "done"
+        assert listing.isannoitsija_puh
+
+
+def test_enricher_stops_without_marking_listings_when_both_sources_block(live_crm, tmp_path):
+    app, base = live_crm
+    from app.extensions import db
+    from app.listings.models import Listing
+
+    listing_id = _pending_contact_listing(app)
+    run = _run("flowleads-enricher.json", base, tmp_path, env={"MOCK_DIRECTORY_BLOCKED": "1"}, expect_ok=False)
+    assert "bottisuojaus" in run["error"]
+    with app.app_context():
+        listing = db.session.get(Listing, listing_id)
+        assert listing.contact_status != "not_found"  # handed out again after the claim timeout

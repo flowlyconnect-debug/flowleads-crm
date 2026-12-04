@@ -678,6 +678,33 @@ FALLBACK_CHAIN = [
 ]
 
 
+# Finder and Asiakastieto may answer n8n Cloud with a bot-protection page (seen 12/2026:
+# Finder = AWS WAF challenge). That is not "no results": the listing must not be marked
+# not_found. We never try to get past such a page; the run reports it and stops.
+BLOCK_RE_JS = (
+    "/awsWafCookieDomainList|gokuProps|captcha|cf-chl|challenge-platform|"
+    "Access Denied|Request blocked|datadome/i"
+)
+_BLOCK_PATCHES = {
+    "PARSE – Extract Finder Company URL": [
+        ("const noResults =", "const finderBlocked = " + BLOCK_RE_JS + ".test(html);\nconst noResults = !finderBlocked && ("),
+        ("/Yritykset\\s*0/i.test(html);", "/Yritykset\\s*0/i.test(html));"),
+        ("finderNoResults: true,", "finderNoResults: true,\n      finderBlocked,"),
+        ("finderNoResults: false,", "finderNoResults: false,\n    finderBlocked,"),
+    ],
+    # reached from both IF branches now: without a Finder company page there is no Finder text
+    "STORE – Save Finder Response": [
+        ("const finderRaw = asText(", "const finderRaw = current.finderCompanyUrl === '' ? '' : asText("),
+    ],
+    "PARSE – Extract Asiakastieto Company URL": [
+        ("const noResults =", "const asiakastietoBlocked = " + BLOCK_RE_JS + ".test(html);\nconst noResults = !asiakastietoBlocked && ("),
+        ("/Ei hakutuloksia/i.test(html);", "/Ei hakutuloksia/i.test(html));"),
+        ("asiakastietoNoResults: true,", "asiakastietoNoResults: true,\n      asiakastietoBlocked,"),
+        ("asiakastietoNoResults: false,", "asiakastietoNoResults: false,\n    asiakastietoBlocked,"),
+    ],
+}
+
+
 def build_enricher(lib):
     nodes, c = [], {}
     nodes += [
@@ -734,6 +761,14 @@ return { json: {
                 "  if (j0 >= 0 && j1 > j0) cleaned = cleaned.slice(j0, j1 + 1);\n}\n\nlet parsed = {};",
             )
             nodes.append(n)
+        elif name in _BLOCK_PATCHES:
+            n = take(lib, name, [x, 200])
+            js = n["parameters"]["jsCode"]
+            for old, new in _BLOCK_PATCHES[name]:
+                assert js.count(old) == 1, (name, old)
+                js = js.replace(old, new)
+            n["parameters"]["jsCode"] = js
+            nodes.append(n)
         else:
             nodes.append(take(lib, name, [x, 200]))
         x += 220
@@ -744,6 +779,18 @@ return { json: {
 const listing = $('LOOP – Listings').first().json;
 const j = $input.first()?.json || {};
 const s = v => (v === undefined || v === null) ? '' : String(v).trim();
+const flag = (node, key) => {
+  try {
+    const o = $(node).first().json;
+    return o.ID === String(listing.listing_id) && o[key] === true;
+  } catch (e) { return false; }
+};
+if (flag('PARSE – Extract Finder Company URL', 'finderBlocked')
+    && flag('PARSE – Extract Asiakastieto Company URL', 'asiakastietoBlocked')) {
+  // Not "not found": both sources answered with a bot-protection page. Stop here; the
+  // CRM hands the claimed listings out again after LISTING_CLAIM_TIMEOUT_MINUTES.
+  throw new Error('Finder ja Asiakastieto estävät n8n:n pyynnöt (bottisuojaus). Ajo pysäytetty, kohteita ei merkitty.');
+}
 const phone = s(j.fallback_in_puh) || s(j.fallbackPrimaryPhone);
 const email = s(j.fallback_in_email);
 const website = s(j.fallbackPrimaryWebsite);
@@ -783,7 +830,7 @@ return [{ json: { listing_id: listing.listing_id, crm_base_url: listing.crm_base
         ("HTTP – Search Finder.fi", "PARSE – Extract Finder Company URL", 0),
         ("PARSE – Extract Finder Company URL", "IF – Finder Company URL Found", 0),
         ("IF – Finder Company URL Found", "HTTP – Fetch Finder Company Page", 0),
-        ("IF – Finder Company URL Found", "CODE – Build Contacts Body", 1),
+        ("IF – Finder Company URL Found", "STORE – Save Finder Response", 1),
         ("HTTP – Fetch Finder Company Page", "STORE – Save Finder Response", 0),
         ("STORE – Save Finder Response", "HTTP – Search Asiakastieto", 0),
         ("HTTP – Search Asiakastieto", "PARSE – Extract Asiakastieto Company URL", 0),
