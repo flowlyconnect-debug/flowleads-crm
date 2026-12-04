@@ -297,7 +297,7 @@ class FakeScheduler:
     def __init__(self):
         self.jobs = {}
 
-    def add_job(self, func, trigger, id, replace_existing):  # noqa: A002
+    def add_job(self, func, trigger, id, replace_existing, next_run_time=None):  # noqa: A002
         assert id not in self.jobs, f"duplicate job id {id}"
         self.jobs[id] = func
 
@@ -315,7 +315,7 @@ JOB_IDS = (
     "sequence_segment_match", "automation_no_activity", "automation_task_overdue", "webhook_retry_deliveries",
     "webhook_task_overdue", "monthly_gdpr_retention", "gdpr_export_processor", "calendar_sync", "proposal_expiry",
     "weekly_predictions", "stream_health_check", "lead_health_check", "lead_digest", "listing_matching",
-    "listing_retention", "catalogue_health_check", "reap_stuck_search_jobs", "notify_failed_search_jobs",
+    "target_rescore", "listing_retention", "catalogue_health_check", "reap_stuck_search_jobs", "notify_failed_search_jobs",
 )
 
 

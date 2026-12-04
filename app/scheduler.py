@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timezone
 
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -292,6 +293,19 @@ def register_scheduler_jobs(scheduler: BlockingScheduler, app) -> None:
                 db.session.rollback()
                 logger.exception("Listing matching failed")
 
+    def run_target_rescore():
+        """Refresh Kohteet scores: timing and freshness change with time."""
+        with app.app_context():
+            from app.extensions import db
+            from app.listings.scoring import rescore_pending_matches
+
+            try:
+                changed = rescore_pending_matches()
+                logger.info("Target rescore: %s score(s) changed", changed)
+            except Exception:
+                db.session.rollback()
+                logger.exception("Target rescore failed")
+
     def run_listing_retention():
         """Delete listings that left Oikotie long ago (LISTING_RETENTION_DAYS)."""
         with app.app_context():
@@ -478,6 +492,14 @@ def register_scheduler_jobs(scheduler: BlockingScheduler, app) -> None:
         IntervalTrigger(minutes=10),
         id="listing_matching",
         replace_existing=True,
+    )
+    scheduler.add_job(
+        run_target_rescore,
+        CronTrigger(hour=3, minute=45, timezone="UTC"),
+        id="target_rescore",
+        replace_existing=True,
+        # also once at start, so scores exist right after a deploy
+        next_run_time=datetime.now(timezone.utc),
     )
     scheduler.add_job(
         run_listing_retention,

@@ -158,6 +158,8 @@ class ListingMatch(db.Model):
     )
     status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False)
     confidence: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    # 0-100, Kohteet sort order: app/listings/scoring.py
+    score: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)
     lead_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 

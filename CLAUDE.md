@@ -15,7 +15,8 @@ Full design: `docs/ARKKITEHTUURI_KOHDEKATALOGI.md`. In short:
   never exclude a listing.
 - Matches (`ListingMatch`, status `pending`) do **not** become leads on their own. They wait on the
   customer's **Kohteet** page (`/targets`: `app/listings/target_routes.py`, `target_services.py`), where a
-  user moves them to leads (`transfer_targets`) or hides them (`dismissed`). The available count is shown
+  user moves them to leads (`transfer_targets`) or hides them (`dismissed`). They are sorted by `ListingMatch.score`
+  (0-100, `app/listings/scoring.py`, refreshed daily by `target_rescore`). The available count is shown
   on the dashboard, in the sidebar and on `/admin/customers`. The scheduler job `listing_matching` (every
   10 min) only rematches profiles and joins same-taloyhtiö matches to existing leads. The old automatic
   conversion (`materialize_pending_matches`, `daily_lead_limit`) runs only with

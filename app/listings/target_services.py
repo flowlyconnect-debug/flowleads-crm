@@ -15,7 +15,8 @@ from sqlalchemy.orm import contains_eager, joinedload
 
 from app.extensions import db
 from app.listings.models import Listing, ListingMatch
-from app.listings.services import _best_renovation, _now, materialize_match
+from app.listings.scoring import match_renovation, score_target
+from app.listings.services import _now, materialize_match
 
 PER_PAGE = 25
 MAX_BULK = 200
@@ -61,9 +62,11 @@ def list_targets(
     search: str | None = None,
     page: int = 1,
     per_page: int = PER_PAGE,
+    sort: str = "best",
 ):
-    """Paginated targets, newest listings first. Items are ListingMatch rows
-    with `listing`, its renovations and `profile` loaded."""
+    """Paginated targets, best score first (sort="best") or newest listings
+    first (sort="new"). Items are ListingMatch rows with `listing`, its
+    renovations and `profile` loaded."""
     query = (
         ListingMatch.query.join(Listing, Listing.id == ListingMatch.listing_id)
         .options(
@@ -83,19 +86,20 @@ def list_targets(
                 Listing.isannoitsija.ilike(like),
             )
         )
-    query = query.order_by(
-        func.coalesce(Listing.published_at, Listing.first_seen_at).desc(), Listing.id.desc()
-    )
+    newest = (func.coalesce(Listing.published_at, Listing.first_seen_at).desc(), Listing.id.desc())
+    if sort == "new":
+        query = query.order_by(*newest)
+    else:
+        query = query.order_by(ListingMatch.score.desc(), *newest)
     return query.paginate(page=max(1, page), per_page=per_page, error_out=False)
 
 
 def target_row(match: ListingMatch) -> dict:
     """What the page shows for one target."""
     listing = match.listing
-    renovation = _best_renovation(match.profile, listing) if match.profile else None
-    if renovation is None and listing.renovations:
-        # the profile's filter changed and the match has not been rebuilt yet
-        renovation = max(listing.renovations, key=lambda r: r.confidence)
+    # the profile's best renovation, or the listing's most confident one when
+    # the profile's filter changed and the match has not been rebuilt yet
+    renovation = match_renovation(match)
     return {
         "match": match,
         "listing": listing,
@@ -105,6 +109,8 @@ def target_row(match: ListingMatch) -> dict:
         ),
         "renovation": renovation,
         "seen_at": listing.published_at or listing.first_seen_at,
+        # live breakdown for the tooltip; the list is sorted by the stored score
+        "score": score_target(listing, renovation, confidence=match.confidence),
     }
 
 

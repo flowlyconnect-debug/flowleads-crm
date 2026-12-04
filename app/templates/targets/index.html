@@ -11,7 +11,7 @@
   {{- url_for('targets.index', tab=(name if name != 'available' else none), **org_query) -}}
 {%- endmacro %}
 {% macro page_url(number) -%}
-  {{- url_for('targets.index', tab=(tab if is_hidden_tab else none), search=search or none, profile_id=profile_id, page=number, **org_query) -}}
+  {{- url_for('targets.index', tab=(tab if is_hidden_tab else none), search=search or none, profile_id=profile_id, sort=(sort if sort != 'best' else none), page=number, **org_query) -}}
 {%- endmacro %}
 
 <section class="leads-page targets-page">
@@ -47,6 +47,11 @@
       <form method="get" class="leads-toolbar__tools" role="search" aria-label="Hae kohteita">
         {% if org_query %}<input type="hidden" name="organization_id" value="{{ organization_id }}">{% endif %}
         {% if is_hidden_tab %}<input type="hidden" name="tab" value="hidden">{% endif %}
+        <select name="sort" class="form-input targets-profile-select" aria-label="Järjestys" onchange="this.form.submit()">
+          {% for key, label in sorts.items() %}
+          <option value="{{ key }}"{% if sort == key %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
         {% if profiles|length > 1 %}
         <select name="profile_id" class="form-input targets-profile-select" aria-label="Hakuprofiili" onchange="this.form.submit()">
           <option value="">Kaikki hakuprofiilit</option>
@@ -82,6 +87,7 @@
       {% if is_hidden_tab %}<input type="hidden" name="tab" value="hidden">{% endif %}
       {% if search %}<input type="hidden" name="search" value="{{ search }}">{% endif %}
       {% if profile_id %}<input type="hidden" name="profile_id" value="{{ profile_id }}">{% endif %}
+      {% if sort != 'best' %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
       {% if pagination.page > 1 %}<input type="hidden" name="page" value="{{ pagination.page }}">{% endif %}
 
       <div class="targets-bulk">
@@ -110,7 +116,11 @@
                  aria-label="Valitse {{ row.title }}">
           <div class="target-row__main">
             <div class="target-row__title">
+              {% set score = row.score %}
+              <span class="target-score target-score--{{ score.level }}" title="Pisteet {{ score.total }}/100&#10;{{ score.summary }}"
+                    aria-label="Pisteet {{ score.total }}/100">{{ score.total }}</span>
               <span class="target-row__name">{{ row.title }}</span>
+              {% if score.level == 'hot' %}<span class="badge badge-success">Kuuma kohde</span>{% endif %}
               {% if row.location %}<span class="target-row__location">{{ row.location }}</span>{% endif %}
             </div>
             <div class="target-row__facts">

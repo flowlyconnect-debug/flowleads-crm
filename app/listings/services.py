@@ -20,6 +20,7 @@ from sqlalchemy import func, or_, update
 
 from app.extensions import db
 from app.listings.models import CrawlState, Listing, ListingMatch, ListingRenovation
+from app.listings.scoring import rescore_listing_matches, score_target
 from app.search.constants import (
     ALL_FINLAND_REGION,
     BUILDING_TYPES,
@@ -712,6 +713,7 @@ def match_listing(listing: Listing, *, now: datetime | None = None) -> list[List
                 db.session.delete(match)
                 continue
             match.confidence = renovation.confidence
+            match.score = score_target(listing, renovation, now=now).total
         existing.add(match.profile_id)
     created: list[ListingMatch] = []
     for profile in _active_profiles():
@@ -726,6 +728,7 @@ def match_listing(listing: Listing, *, now: datetime | None = None) -> list[List
             listing_id=listing.id,
             status="pending",
             confidence=renovation.confidence,
+            score=score_target(listing, renovation, now=now).total,
             created_at=now,
         )
         db.session.add(match)
@@ -787,6 +790,8 @@ def rematch_profile(profile: SearchProfile, *, now: datetime | None = None) -> i
 
     for match in pending:
         if match.listing_id in wanted:
+            listing = match.listing
+            match.score = score_target(listing, _best_renovation(profile, listing, now=now), now=now).total
             continue
         listing = match.listing
         # A target that is already shown does not vanish only because it is older
@@ -813,6 +818,7 @@ def rematch_profile(profile: SearchProfile, *, now: datetime | None = None) -> i
                 listing_id=listing_id,
                 status="pending",
                 confidence=conf,
+                score=score_target(listing, _best_renovation(profile, listing, now=now), now=now).total,
                 created_at=now,
             )
         )
@@ -1140,6 +1146,7 @@ def save_contacts(listing_id: int, payload: dict, *, now: datetime | None = None
     if (fields["isannoitsija_puh"] or fields["isannoitsija_email"]) and not listing.contact_source:
         listing.contact_source = _clean(payload.get("source"), 50) or "fallback"
     listing.contact_status = "done" if listing.has_contact else "not_found"
+    rescore_listing_matches(listing, now=now)
     db.session.commit()
 
     updated = 0

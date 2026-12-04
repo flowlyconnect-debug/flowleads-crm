@@ -161,3 +161,31 @@
   }
   .targets-bulk__actions { margin-left: 0; }
 }
+
+/* Score badge (0-100, app/listings/scoring.py). Hover shows the breakdown. */
+.target-score {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-neutral-soft);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  cursor: help;
+  align-self: center;
+}
+
+.target-score--good {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-emphasis);
+}
+
+.target-score--hot {
+  background: var(--color-success-soft);
+  color: var(--color-success-emphasis);
+}

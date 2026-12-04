@@ -23,6 +23,7 @@ from app.search.profile_services import list_profiles
 targets_bp = Blueprint("targets", __name__, url_prefix="/targets")
 
 UI_ROLES = ("superadmin", "admin", "user")
+SORTS = {"best": "Parhaat ensin", "new": "Uusimmat ensin"}
 
 
 @targets_bp.before_request
@@ -37,7 +38,7 @@ def _back(organization_id: int):
     tab = request.form.get("tab")
     if tab in TABS and tab != "available":
         params["tab"] = tab
-    for key in ("search", "profile_id", "page"):
+    for key in ("search", "profile_id", "page", "sort"):
         value = (request.form.get(key) or "").strip()
         if value:
             params[key] = value
@@ -65,12 +66,16 @@ def index():
     if profile_id not in {p.id for p in profiles}:
         profile_id = None
     search = (request.args.get("search") or "").strip()
+    sort = request.args.get("sort")
+    if sort not in SORTS:
+        sort = "best"
     pagination = list_targets(
         organization_id,
         status=TABS[tab],
         profile_id=profile_id,
         search=search,
         page=request.args.get("page", 1, type=int) or 1,
+        sort=sort,
     )
     return render_template(
         "targets/index.html",
@@ -78,6 +83,8 @@ def index():
         pagination=pagination,
         tab=tab,
         search=search,
+        sort=sort,
+        sorts=SORTS,
         profile_id=profile_id,
         profiles=profiles,
         available_count=count_targets(organization_id, "pending"),

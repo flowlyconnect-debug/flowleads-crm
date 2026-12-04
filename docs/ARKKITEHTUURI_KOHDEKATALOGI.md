@@ -109,6 +109,12 @@ Katalogi ei ole sidottu Oikotiehen: kohteen voi tuoda mistä tahansa lähteestä
   (`transfer_targets` → `materialize_match`) tai piilottaa sen (`status=dismissed`, palautettavissa). Saatavilla
   olevien kohteiden määrä näkyy kojelaudassa, sivupalkissa ja superadminin asiakaslistassa (`count_targets`).
   Jos sama kohde osuu organisaation useaan profiiliin, se on yksi kohde.
+- **Pisteytys (Kohteet-sivun järjestys).** Jokaisella osumalla on `score` 0–100 (`app/listings/scoring.py`):
+  remontin ajankohta 40 (tänä vuonna 40, ensi vuonna 35, tuntematon 15), AI:n varmuus 30, isännöitsijän
+  yhteystieto 15 ja ilmoituksen tuoreus 15. Pisteet lasketaan osumaa luodessa ja päivitettäessä sekä
+  yhteystietojen saapuessa; ajastimen `target_rescore` (päivittäin 03:45 UTC ja ajastimen käynnistyessä)
+  päivittää aikaan sidotut osat. Käsin: `flask rescore-targets`. Sivun oletusjärjestys on "Parhaat ensin"
+  (`sort=new` = uusimmat ensin); vähintään 70 pistettä on "Kuuma kohde", ja pisteen päällä näkyy erittely.
 - Vanha automaattinen luonti on jäljellä vain asetuksen takana: `LISTING_AUTO_CREATE_LEADS=true` saa
   `materialize_pending_matches()`-funktion tekemään odottavista osumista liidit uusimmat ensin, enintään profiilin
   `daily_lead_limit` (oletus 50, 0 = ei rajaa) per UTC-päivä. Oletuksena pois, jolloin päivärajalla ei ole merkitystä.
@@ -214,6 +220,7 @@ Kun katalogi on todettu tuotannossa toimivaksi, jobikoodin voi poistaa.
 
 - `tests/test_targets.py`: Kohteet-sivu: osuma odottaa kohteena, siirto liidiksi, piilotus ja palautus, organisaatioiden
   eristys, kojelaudan ja asiakaslistan luvut.
+- `tests/test_target_scoring.py`: pisteytyksen säännöt, tallennus osumiin, järjestys, päivittäinen uudelleenpisteytys.
 - `tests/test_listings_catalogue.py`: keruu, poistot, jonot, täsmäytys, päiväraja, historiaikkuna, yhteystiedot ja API
   (automaattinen luonti päällä `auto_create_leads`-fixturella).
 - `tests/test_catalogue_filters_and_onboarding.py`: lisäsuodattimet, esikatselu, liidi per taloyhtiö, säilytys,

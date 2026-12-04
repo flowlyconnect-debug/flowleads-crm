@@ -206,6 +206,15 @@ def register_cli(app):
             click.echo(f"Kuiva-ajo: {n} kohdetta palautettaisiin analyysijonoon ({scope}).")
             click.echo("Aja uudelleen valitsimella --yes.")
 
+    @app.cli.command("rescore-targets")
+    @with_appcontext
+    def rescore_targets_cmd():
+        """Recompute the Kohteet score of every waiting target."""
+        from app.listings.scoring import rescore_pending_matches
+
+        changed = rescore_pending_matches()
+        click.echo(f"Kohteiden pisteet päivitetty ({changed} muuttui).")
+
     @app.cli.command("run-scheduler")
     @with_appcontext
     def run_scheduler_cmd():
