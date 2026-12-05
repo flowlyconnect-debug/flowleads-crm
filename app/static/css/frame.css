@@ -1,0 +1,158 @@
+/* ==========================================================================
+   App frame (12/2026): dark top bar, dark sidebar with icons, darker page
+   background and card surfaces that stand out from it.
+
+   Loaded after v4.css. Desktop only (>= 1025px, where the sidebar is fixed):
+   the mobile drawer layout is untouched. Page content is never restructured:
+   the logo, organisation, notifications and user block keep their markup in
+   the sidebar and are only repositioned into the top bar here.
+   Only design-system.css tokens; the two derived greys are mixes of tokens.
+   ========================================================================== */
+
+.app-topbar { display: none; }
+
+@media screen and (min-width: 1025px) {
+  body.app-authenticated {
+    --frame-top: 52px;
+    --frame-page: color-mix(in srgb, var(--color-text-muted) 30%, var(--color-bg));
+    --frame-edge: color-mix(in srgb, var(--color-text-muted) 45%, var(--color-card));
+    --frame-cluster: 200px; /* width of the notifications + user block; set by base.html */
+    background: var(--frame-page);
+  }
+
+  /* --- Page background ---------------------------------------------------- */
+  .app-authenticated .app-layout,
+  .app-authenticated .app-main { background: var(--frame-page); }
+  .app-authenticated .app-main { padding-top: calc(var(--frame-top) + 24px); }
+
+  /* --- Top bar ------------------------------------------------------------ */
+  .app-authenticated .app-topbar {
+    position: fixed; inset: 0 0 auto 0; height: var(--frame-top); z-index: 95;
+    display: flex; align-items: center; gap: 16px;
+    padding: 0 calc(var(--frame-cluster) + 26px) 0 0;
+    background: var(--color-ink); color: var(--color-ink-text);
+  }
+  .app-topbar__brand {
+    width: var(--sidebar-width); height: 100%; flex: none; box-sizing: border-box;
+    display: flex; align-items: center; gap: 10px; padding: 0 18px;
+    border-right: 1px solid var(--color-ink-border);
+    color: inherit; text-decoration: none; font-weight: 600; font-size: 15px; letter-spacing: -0.2px;
+  }
+  .app-topbar__brand:hover { color: inherit; text-decoration: none; }
+  .app-topbar__org { flex: none; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--color-ink-text-muted); }
+  .app-topbar__search {
+    flex: 1; max-width: 520px; margin: 0 auto; height: 34px;
+    display: flex; align-items: center; gap: 8px; padding: 0 12px;
+    border-radius: 6px; background: var(--color-ink-raised); border: 1px solid var(--color-ink-border);
+    color: var(--color-ink-text-muted);
+  }
+  .app-topbar__search:focus-within { border-color: var(--color-accent); }
+  .app-topbar__search svg { flex: none; }
+  .app-topbar__search input {
+    flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; box-shadow: none;
+    font: inherit; font-size: 13px; color: var(--color-ink-text);
+  }
+  .app-topbar__search input::placeholder { color: var(--color-ink-text-muted); opacity: 1; }
+  .app-topbar__add {
+    flex: none; height: 32px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px;
+    border-radius: 6px; background: var(--color-accent); color: var(--color-text-inverse);
+    font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap;
+  }
+  .app-topbar__add:hover { background: var(--color-accent-hover); color: var(--color-text-inverse); text-decoration: none; }
+
+  /* --- Sidebar: dark, icons and labels ------------------------------------ */
+  .app-authenticated .sidebar {
+    top: var(--frame-top); height: calc(100dvh - var(--frame-top));
+    background: var(--color-ink); border-right: 0; border-top: 1px solid var(--color-ink-border);
+    padding: 4px 10px 14px; overflow: visible;
+  }
+  .sidebar-logo { display: none; }            /* the brand is in the top bar */
+  .sidebar-org:not(.sidebar-org--switch) { display: none; }  /* the name is in the top bar */
+  .sidebar-org--switch { margin: 8px 0 4px; padding: 8px 10px; border: 1px solid var(--color-ink-border); border-radius: 6px; background: var(--color-ink-raised); }
+  .sidebar-org--switch .sidebar-org__label { display: block; color: var(--color-ink-text-muted); }
+  .sidebar-org--switch .sidebar-org__name,
+  .sidebar-org--switch .sidebar-org__select { color: var(--color-ink-text); }
+  .sidebar-org--switch .sidebar-org__select option { color: var(--color-text-primary); }
+  .sidebar-org--switch .sidebar-org__switch { color: var(--color-ink-text-muted); }
+
+  .sidebar .sidebar-icon { display: block; width: 17px; height: 17px; flex: none; color: inherit; opacity: 1; }
+  .sidebar-item.active .sidebar-icon, .sidebar-item:hover .sidebar-icon { color: inherit; }
+  .sidebar-section, .nav-group-label {
+    padding: 16px 10px 6px; font-size: 11px; font-weight: 600; letter-spacing: .06em;
+    text-transform: uppercase !important; color: var(--color-ink-text-muted);
+  }
+  .sidebar-item {
+    justify-content: flex-start; align-items: center; gap: 10px;
+    padding: 8px 10px; margin-bottom: 1px; border-radius: 6px; color: var(--color-ink-text-muted);
+  }
+  .sidebar-item .sidebar-item__label { flex: 1; }
+  .sidebar-item:hover { background: var(--color-ink-raised); color: var(--color-ink-text); }
+  .sidebar-item.active { background: var(--color-accent); color: var(--color-text-inverse); font-weight: 600; }
+  .sidebar-item.active::before { display: none; }
+  .sidebar-item .sidebar-badge, .sidebar-item.active .sidebar-badge {
+    min-width: 20px; padding: 1px 6px; border-radius: 10px; text-align: center;
+    background: var(--color-ink-raised); border: 1px solid var(--color-ink-border);
+    color: var(--color-ink-text); font-size: 11.5px;
+  }
+  .sidebar-item.active .sidebar-badge { background: var(--color-accent-hover); border-color: transparent; }
+
+  /* --- Notifications and user: same markup, shown in the top bar ---------- */
+  .sidebar-footer {
+    position: fixed; top: 0; right: 14px; height: var(--frame-top);
+    display: flex; flex-direction: row; align-items: center; gap: 6px;
+    margin: 0; padding: 0; border: 0;
+  }
+  .sidebar-notifications__toggle {
+    position: relative; width: 32px; height: 32px; padding: 0; justify-content: center;
+    border-radius: 6px; color: var(--color-ink-text-muted);
+  }
+  .sidebar-notifications__toggle:hover { background: var(--color-ink-raised); color: var(--color-ink-text); }
+  .sidebar-notifications__toggle > span:not(.sidebar-badge) {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  .sidebar-notifications__toggle .sidebar-badge {
+    position: absolute; top: 1px; right: 0; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px;
+    background: var(--color-warning); color: var(--color-ink); font-size: 10px; font-weight: 600; line-height: 15px;
+  }
+  .nav-notifications-panel { left: auto; right: 14px; top: calc(var(--frame-top) + 6px); bottom: auto; }
+  .sidebar-user { padding-left: 10px; margin-left: 4px; border-left: 1px solid var(--color-ink-border); }
+  .sidebar-user-inner { gap: 8px; padding: 0; }
+  .sidebar-user-inner:hover { background: none; }
+  .sidebar-user-avatar {
+    display: flex; width: 28px; height: 28px; font-size: 12px;
+    background: var(--color-accent-soft); color: var(--color-accent-emphasis);
+  }
+  .sidebar-user-info { flex: none; max-width: 150px; }
+  .sidebar-user-name { font-size: 13px; font-weight: 400; color: var(--color-ink-text); }
+  .sidebar-user-plan { font-size: 11px; color: var(--color-ink-text-muted); }
+  .sidebar-user-actions a { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 6px; color: var(--color-ink-text-muted); }
+  .sidebar-user-actions a:hover { background: var(--color-ink-raised); color: var(--color-ink-text); }
+
+  /* --- Surfaces: white cards stand out from the grey page ----------------- */
+  .app-authenticated .card,
+  .app-authenticated .leads-work,
+  .app-authenticated .lead-focus__next {
+    border: 1px solid var(--frame-edge); border-radius: 10px; box-shadow: var(--shadow-md);
+  }
+  .app-authenticated .btn-secondary { border-color: var(--frame-edge); }
+
+  /* Dashboard: lists and figures get a white surface; their content is unchanged */
+  .dash-focus { box-shadow: var(--shadow-lg); }
+  .crm-notice-bar { box-shadow: var(--shadow-sm); }
+  .dash-ledger { background: var(--color-card); border: 1px solid var(--frame-edge); border-radius: 10px; box-shadow: var(--shadow-md); padding: 14px 18px 8px; }
+  .dash-stats { background: var(--color-card); border: 1px solid var(--frame-edge); border-radius: 10px; box-shadow: var(--shadow-md); padding: 4px 18px 14px; margin-top: 20px; }
+  /* search and "Lisää liidi" are in the top bar on desktop */
+  .dash-header__actions .dash-search, .dash-header__actions .btn-ghost { display: none; }
+
+  /* Lead page: the header block and "Miksi kohde löytyi" get a white surface
+     (v4.css resets .lead-focus with !important) */
+  .lead-focus { background: var(--color-card) !important; border: 1px solid var(--frame-edge) !important; border-radius: 10px !important; box-shadow: var(--shadow-md) !important; padding: 20px 22px 16px; margin-bottom: 18px; }
+  .lead-focus__next { box-shadow: var(--shadow-sm); align-self: start; }
+  .lead-why { background: var(--color-card); border: 1px solid var(--frame-edge); border-radius: 10px; box-shadow: var(--shadow-md); padding: 16px 20px; margin-bottom: 18px; }
+
+  /* Sticky blocks start below the top bar */
+  .lead-list-head { top: var(--frame-top); }
+  .lead-sidebar-column { top: calc(var(--frame-top) + 74px); }
+  .settings-nav, .search-profiles-sidepanel { top: calc(var(--frame-top) + var(--space-4)); }
+  .targets-locked__plan { top: calc(var(--frame-top) + 16px); }
+}

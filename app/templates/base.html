@@ -69,10 +69,31 @@
   </style>
   {% block head %}{% endblock %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/v4.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/frame.css') }}">
 </head>
 <body class="{% if current_user.is_authenticated %}app-authenticated{% else %}app-guest{% endif %}{% block body_class %}{% endblock %}">
   {% if current_user.is_authenticated %}
   <button type="button" class="sidebar-backdrop" id="sidebar-backdrop" aria-label="Sulje valikko"></button>
+  {# Desktop top bar (frame.css). Notifications and the user block stay in the
+     sidebar markup and are positioned into this bar with CSS. #}
+  {% set topbar_org = {'organization_id': active_org_id} if (current_user.is_superadmin() and active_org_id) else {} %}
+  <header class="app-topbar" id="app-topbar">
+    <a href="{{ url_for('analytics.dashboard', **topbar_org) }}" class="app-topbar__brand" aria-label="FlowLeads etusivu">
+      <img src="{{ url_for('static', filename='img/flowly-mark.svg') }}" alt="" width="24" height="24"> Flowly
+    </a>
+    {% if not current_user.is_superadmin() and current_user.organization %}
+    <span class="app-topbar__org" title="{{ current_user.organization.name }}">{{ current_user.organization.name }}</span>
+    {% endif %}
+    <form method="get" action="{{ url_for('leads.list_leads') }}" class="app-topbar__search" role="search" aria-label="Hae liidejä">
+      {% if topbar_org %}<input type="hidden" name="organization_id" value="{{ active_org_id }}">{% endif %}
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.35-4.35"/></svg>
+      <input type="search" name="search" placeholder="Hae liidiä…" autocomplete="off" aria-label="Hae liidiä">
+    </form>
+    <a class="app-topbar__add" href="{{ url_for('leads.new_lead', **topbar_org) }}">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      Lisää liidi
+    </a>
+  </header>
   <div class="app-layout">
     {% include 'components/sidebar.html' %}
     <main class="app-main" id="app-main" role="main">
@@ -174,6 +195,15 @@
   {% if current_user.is_authenticated %}
   <script defer>
   document.addEventListener('DOMContentLoaded', function() {
+    // frame.css: the top bar leaves room for the notifications + user block
+    const frameCluster = document.querySelector('.sidebar-footer');
+    const syncFrameCluster = function() {
+      if (frameCluster && window.matchMedia('(min-width: 1025px)').matches) {
+        document.body.style.setProperty('--frame-cluster', Math.ceil(frameCluster.getBoundingClientRect().width) + 'px');
+      }
+    };
+    syncFrameCluster();
+    window.addEventListener('resize', syncFrameCluster);
     const pageContent = document.querySelector('.page-content');
     const bodyRows = document.querySelectorAll('tbody tr').length;
     if (bodyRows < 6) pageContent?.classList.add('page-compact');
