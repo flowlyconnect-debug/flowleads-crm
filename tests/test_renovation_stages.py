@@ -134,12 +134,12 @@ def test_needs_are_on_the_tarve_tab_not_the_main_list(app, client, production):
     with client.session_transaction() as session:
         session[TWO_FA_SESSION_KEY] = True
     main = client.get("/targets").get_data(as_text=True)
-    main_list, ahead = main.split('class="targets-ahead"')
+    main_list = main
     assert "As Oy Vaihe 1" in main_list and "As Oy Vaihe 3" not in main_list
     # each row says why it is shown; the decided one says so
     assert f'class="target-row__why">Putkiremontti päätetty, alkaa {NOW.year + 1}' in main_list
-    # the need waits in the closed Ennakoi section under the list
-    assert "Ennakoi: 1 taloyhtiö," in ahead and "As Oy Vaihe 3" in ahead
+    # the need waits behind the Ennakoi tab next to Kohteet
+    assert 'Ennakoi <span class="targets-tab-count">1</span>' in main
     need = client.get("/targets?tab=need").get_data(as_text=True)
     assert "As Oy Vaihe 3" in need and "As Oy Vaihe 1" not in need
 

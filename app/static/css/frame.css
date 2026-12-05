@@ -68,12 +68,23 @@
   }
   .sidebar-logo { display: none; }            /* the brand is in the top bar */
   .sidebar-org:not(.sidebar-org--switch) { display: none; }  /* the name is in the top bar */
-  .sidebar-org--switch { margin: 8px 0 4px; padding: 8px 10px; border: 1px solid var(--color-ink-border); border-radius: 6px; background: var(--color-ink-raised); }
-  .sidebar-org--switch .sidebar-org__label { display: block; color: var(--color-ink-text-muted); }
-  .sidebar-org--switch .sidebar-org__name,
+  /* superadmin organisation switcher: flat, no box */
+  .sidebar-org--switch {
+    margin: 0 0 2px; padding: 14px 10px 12px; border: 0; border-radius: 0; background: none;
+    border-bottom: 1px solid var(--color-ink-border);
+  }
+  .sidebar-org--switch .sidebar-org__label {
+    display: block; padding: 0 0 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em;
+    text-transform: uppercase !important; color: var(--color-ink-text-muted);
+  }
+  .sidebar-org--switch .sidebar-org__name {
+    display: block; font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--color-ink-text);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
   .sidebar-org--switch .sidebar-org__select { color: var(--color-ink-text); }
   .sidebar-org--switch .sidebar-org__select option { color: var(--color-text-primary); }
-  .sidebar-org--switch .sidebar-org__switch { color: var(--color-ink-text-muted); }
+  .sidebar-org--switch .sidebar-org__switch { margin-top: 6px; font-size: 12.5px; color: var(--color-accent-soft); }
+  .sidebar-org--switch .sidebar-org__switch:hover { color: var(--color-ink-text); }
 
   .sidebar .sidebar-icon { display: block; width: 17px; height: 17px; flex: none; color: inherit; opacity: 1; }
   .sidebar-item.active .sidebar-icon, .sidebar-item:hover .sidebar-icon { color: inherit; }
@@ -141,6 +152,13 @@
   .crm-notice-bar { box-shadow: var(--shadow-sm); }
   .dash-ledger { background: var(--color-card); border: 1px solid var(--frame-edge); border-radius: 10px; box-shadow: var(--shadow-md); padding: 14px 18px 8px; }
   .dash-stats { background: var(--color-card); border: 1px solid var(--frame-edge); border-radius: 10px; box-shadow: var(--shadow-md); padding: 4px 18px 14px; margin-top: 20px; }
+  /* the lower panels (Uudet liidit, Seurattavat kohteet) get the same white surface */
+  .dash-panel { background: var(--color-card); border: 1px solid var(--frame-edge); border-radius: 10px; box-shadow: var(--shadow-md); padding: 14px 18px 8px; }
+  .dash-panel .work-row:last-child { border-bottom: 0; }
+  .dash-panel .work-row:hover { margin: 0 -18px; padding-left: 18px; padding-right: 18px; }
+  /* one rhythm between the dashboard blocks */
+  .dash-today, .dash-columns { gap: 20px; }
+  .dash-today { margin-bottom: 20px; }
   /* search and "Lisää liidi" are in the top bar on desktop */
   .dash-header__actions .dash-search, .dash-header__actions .btn-ghost { display: none; }
 
@@ -149,6 +167,13 @@
   .lead-focus { background: var(--color-card) !important; border: 1px solid var(--frame-edge) !important; border-radius: 10px !important; box-shadow: var(--shadow-md) !important; padding: 20px 22px 16px; margin-bottom: 18px; }
   .lead-focus__next { box-shadow: var(--shadow-sm); align-self: start; }
   .lead-why { background: var(--color-card); border: 1px solid var(--frame-edge); border-radius: 10px; box-shadow: var(--shadow-md); padding: 16px 20px; margin-bottom: 18px; }
+
+  /* Headings stand out from the grey page: heavier page titles, slightly larger section titles (font only) */
+  .app-authenticated h1, .app-authenticated .page-header h1,
+  .app-authenticated .leads-header__title, .app-authenticated .dash-header__title {
+    font-size: 28px; font-weight: 700; letter-spacing: -0.7px; color: var(--color-text-primary);
+  }
+  .dash-ledger__head h2, .dash-panel__title { font-size: 16px; font-weight: 700; letter-spacing: -0.2px; }
 
   /* Sticky blocks start below the top bar */
   .lead-list-head { top: var(--frame-top); }

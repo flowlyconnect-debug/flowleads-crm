@@ -149,13 +149,11 @@ def test_kohteet_explains_the_rule_and_keeps_needs_in_ennakoi(app, client, produ
     html = client.get("/targets").get_data(as_text=True)
     assert "1 taloyhtiö sopii profiiliisi." in html
     assert f"putkiremontti\n        on päätetty tai suunniteltu ja alkaa viimeistään {NOW.year + DEFAULT_TIMING_YEARS}" in html
-    main_list, ahead = html.split('class="targets-ahead"')
-    assert "As Oy Sopiva 1" in main_list and "As Oy Sopiva 2" not in main_list
-    assert "Ennakoi: 1 taloyhtiö, joilla urakkasi remontti on vasta tarve" in ahead
-    assert "Putkiremontti tarve, aikataulu auki" in ahead
+    assert "As Oy Sopiva 1" in html and "As Oy Sopiva 2" not in html
+    # the needs wait behind the Ennakoi tab, next to Kohteet
+    assert 'Ennakoi <span class="targets-tab-count">1</span>' in html
     # the less used filters wait under one closed section
     assert '<details class="targets-more">' in html and "Kerro mitä etsit" in html
-    # no tab of its own for needs any more; the full Ennakoi list still opens
     assert ">Tarve <" not in html
     need = client.get("/targets?tab=need").get_data(as_text=True)
     assert "As Oy Sopiva 2" in need and "Takaisin kohteisiin" in need

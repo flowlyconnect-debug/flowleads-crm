@@ -153,11 +153,12 @@ def test_seller_works_the_targets(browser, live):
     rows = page.locator(".targets-list .target-row")
     assert rows.count() == 2
     assert "Putkiremontti päätetty, alkaa" in page.inner_text(".targets-list")
-    # the need waits in the closed Ennakoi section
-    ahead = page.locator("details.targets-ahead")
-    assert not ahead.evaluate("el => el.open")
-    ahead.locator("summary").click()
-    assert "As Oy Tarve" in ahead.inner_text()
+    # the need waits behind the Ennakoi tab next to Kohteet
+    assert "As Oy Tarve" not in page.inner_text(".targets-list")
+    page.locator(".leads-opp-tab", has_text="Ennakoi").click()
+    assert "As Oy Tarve" in page.inner_text(".targets-list")
+    page.goto(live["url"] + "/targets")
+    rows = page.locator(".targets-list .target-row")
     # the extra filters are one click away
     page.locator("details.targets-more summary").click()
     assert page.locator("#targets-ask-input").is_visible()

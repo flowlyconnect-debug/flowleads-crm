@@ -343,7 +343,6 @@ def index():
         can_edit_profiles=current_user.role in ("admin", "superadmin"),
         customer_locked=customer_locked,
         rule=_profile_rule(profiles, wanted_types),
-        ahead=_ahead_preview(organization_id, wanted_types) if tab == "available" and need_tab_enabled() else None,
     )
 
 
@@ -360,19 +359,6 @@ def _profile_rule(profiles, wanted_types) -> dict:
     window_on = current_app.config.get("PROFILE_TIMING_WINDOW_ENABLED", True)
     until = None if not window_on or not active or any(w is None for w in windows) else _now().year + max(windows)
     return {"types": sorted(wanted_types or []), "until": until}
-
-
-AHEAD_PREVIEW = 5
-
-
-def _ahead_preview(organization_id: int, wanted_types) -> dict:
-    """The closed Ennakoi section under the main list: how many housing
-    companies have only a need, and the best few with their reason."""
-    page = list_targets(organization_id, status="pending", segment="need", per_page=AHEAD_PREVIEW)
-    return {
-        "total": page.total,
-        "rows": target_rows(organization_id, page.items, wanted_types, with_fit=False) if page.items else [],
-    }
 
 
 @targets_bp.route("/request-access", methods=["POST"])
