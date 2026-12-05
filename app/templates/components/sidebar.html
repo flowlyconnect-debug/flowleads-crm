@@ -46,7 +46,7 @@
      list; everyone else sees their own organisation's name. #}
   {% if current_user.is_superadmin() %}
     {% if organizations is defined and organizations %}
-    <form method="get" class="sidebar-org" action="{{ request.path }}">
+    <form method="get" class="sidebar-org sidebar-org--switch" action="{{ request.path }}">
       <label class="sidebar-org__label" for="sidebar-org-select">Organisaatio</label>
       <select id="sidebar-org-select" name="organization_id" class="sidebar-org__select" onchange="this.form.submit()">
         {% if not org_id_param %}<option value="" selected disabled>Valitse organisaatio</option>{% endif %}
@@ -56,7 +56,7 @@
       </select>
     </form>
     {% else %}
-    <div class="sidebar-org">
+    <div class="sidebar-org sidebar-org--switch">
       <span class="sidebar-org__label">Organisaatio</span>
       <span class="sidebar-org__name">{% if org is defined and org and org.name is defined %}{{ org.name }}{% elif active_org_name %}{{ active_org_name }}{% else %}Ei valittu{% endif %}</span>
       <a class="sidebar-org__switch" href="{{ url_for('analytics.dashboard') }}">{{ 'Vaihda organisaatiota' if org_id_param else 'Valitse organisaatio' }}</a>
