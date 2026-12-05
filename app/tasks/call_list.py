@@ -19,7 +19,7 @@ from app.leads.models import Lead
 from app.leads.services import LeadService
 from app.listings.pts import pts_from_text
 from app.tasks.models import Task
-from app.tasks.services import TaskService, TaskServiceError, get_task_for_org
+from app.tasks.services import TaskService, TaskServiceError, first_contact_task_title, get_task_for_org
 
 HELSINKI = ZoneInfo("Europe/Helsinki")
 OPEN_STATUSES = ("pending", "in_progress")
@@ -86,8 +86,14 @@ def prepare_call_tasks(
         if any(task.type == "call" for task in open_tasks):
             result["already"] += 1
             continue
+        # a catalogue lead's automatic task is named after its target
+        auto_titles = {AUTO_TASK_TITLE, first_contact_task_title(lead)}
         auto = next(
-            (t for t in open_tasks if t.type == "follow_up" and t.title == AUTO_TASK_TITLE and t.created_by is None),
+            (
+                t
+                for t in open_tasks
+                if t.type == "follow_up" and t.title in auto_titles and t.created_by is None
+            ),
             None,
         )
         if auto is not None:

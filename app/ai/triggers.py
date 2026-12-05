@@ -90,7 +90,7 @@ def queue_manual_enrichment(lead: Lead) -> None:
     if not has_enrichment_fields(lead):
         raise ValueError("missing_fields")
 
-    if lead.ai_enrichment_status == "processing":
+    if lead.ai_enrichment_status == "processing" and not lead.ai_enrichment_stalled:
         raise ValueError("already_processing")
 
     lead.ai_enrichment_status = "pending"

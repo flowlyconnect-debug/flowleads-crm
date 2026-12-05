@@ -33,6 +33,34 @@ def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def business_days_ahead(days: int, *, now: datetime | None = None) -> datetime:
+    """`now` + `days`, moved forward to Monday if it lands on a weekend
+    (weekday judged in Finnish time). Auto tasks are work for a salesperson,
+    so they must not fall due on a Saturday."""
+    from zoneinfo import ZoneInfo
+
+    due = (now or _utc_now()) + timedelta(days=days)
+    weekday = due.astimezone(ZoneInfo("Europe/Helsinki")).weekday()
+    if weekday >= 5:
+        due += timedelta(days=7 - weekday)
+    return due
+
+
+def first_contact_task_title(lead: Lead) -> str:
+    """'Soita isännöitsijälle: As Oy X – Putkiremontti 2026' for a catalogue
+    lead, plain 'Ota yhteyttä' otherwise."""
+    housing = lead.housing_company
+    if not housing:
+        return "Ota yhteyttä"
+    has_manager = bool(lead.company and lead.company != housing)
+    if lead.phone:
+        action = "Soita isännöitsijälle" if has_manager else "Soita taloyhtiöön"
+    else:
+        action = "Ota yhteyttä isännöitsijään" if has_manager else "Ota yhteyttä taloyhtiöön"
+    return f"{action}: {lead.target_name}"[:200]
+
+
+
 def _ensure_tz(dt: datetime) -> datetime:
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
@@ -471,10 +499,10 @@ class TaskService:
                 assignee_id = admin.id if admin else None
             if assignee_id is None:
                 return None
-            due = _utc_now() + timedelta(days=1)
+            due = business_days_ahead(1)
             return TaskService.create(
                 {
-                    "title": "Ota yhteyttä",
+                    "title": first_contact_task_title(lead),
                     "type": "follow_up",
                     "priority": "normal",
                     "due_date": due,
@@ -511,7 +539,7 @@ class TaskService:
                     "title": "Seuraa liidiä — ei yhteyttä",
                     "type": "follow_up",
                     "priority": "high",
-                    "due_date": _utc_now() + timedelta(days=1),
+                    "due_date": business_days_ahead(1),
                     "assigned_to": assignee_id,
                 },
                 lead.organization_id,
@@ -532,7 +560,7 @@ class TaskService:
                     "title": "Seuraa tarjousta",
                     "type": "follow_up",
                     "priority": "normal",
-                    "due_date": _utc_now() + timedelta(days=3),
+                    "due_date": business_days_ahead(3),
                     "assigned_to": assignee_id,
                 },
                 lead.organization_id,

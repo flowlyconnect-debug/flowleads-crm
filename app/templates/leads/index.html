@@ -399,8 +399,8 @@
           {% set urgency.label = '' %}
           {% set urgency.mod = '' %}
         {% endif %}
-        {% set target_name = lead.company or lead.display_name %}
-        {% set contact_person = lead.display_name if lead.company and lead.display_name != lead.company else '' %}
+        {% set target_name = lead.target_name %}
+        {% set contact_person = lead.contact_label %}
         {% set stage_color = lead.stage.color if lead.stage and lead.stage.color else '#94A3B8' %}
         {% set stage_name = stage_label(lead.stage.name if lead.stage else none) %}
         {% set in_new_stage = stage_name == 'Uusi liidi' %}
