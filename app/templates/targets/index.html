@@ -58,8 +58,9 @@
         <a href="{{ tab_url('available') }}" class="leads-opp-tab{% if tab == 'available' %} is-active{% endif %}"{% if tab == 'available' %} aria-current="page"{% endif %}>
           Kohteet <span class="targets-tab-count">{{ available_count }}</span>
         </a>
-        {% if tab == 'need' %}
-        <a href="{{ tab_url('need') }}" class="leads-opp-tab is-active" aria-current="page">
+        {% if tab == 'need' or (need_tab and need_count) %}
+        <a href="{{ tab_url('need') }}" class="leads-opp-tab{% if tab == 'need' %} is-active{% endif %}"{% if tab == 'need' %} aria-current="page"{% endif %}
+           title="Taloyhtiöt, joilla urakkasi remontti on vasta tarve">
           Ennakoi <span class="targets-tab-count">{{ need_count }}</span>
         </a>
         {% endif %}
@@ -423,23 +424,6 @@
       </nav>
       {% endif %}
     </footer>
-    {% endif %}
-    {% if ahead and ahead.total %}
-    {# Ennakoi: housing companies with only a need, closed under the main list (app/listings/stages.py). #}
-    <details class="targets-ahead">
-      <summary>Ennakoi: {{ ahead.total }} {{ 'taloyhtiö' if ahead.total == 1 else 'taloyhtiötä' }}, joilla urakkasi remontti on vasta tarve</summary>
-      <p class="targets-ahead__intro">Remonttia ei ole vielä päätetty eikä suunniteltu. Tarve näkyy talon iästä, lämmitystavasta
-        tai maininnasta. Näistä tulee hyviä yhteydenottoja ennen kuin hanke alkaa.</p>
-      <ul class="targets-ahead__list">
-        {% for item in ahead.rows %}
-        <li>
-          <a href="{{ url_for('insights.company_card', listing_id=item.listing.id, **org_query) }}">{{ item.title }}</a>
-          <span class="targets-ahead__why">{{ [item.location, item.why]|select|join(' · ') }}</span>
-        </li>
-        {% endfor %}
-      </ul>
-      <a class="btn btn-secondary btn-sm" href="{{ tab_url('need') }}">{{ 'Avaa' if ahead.total <= ahead.rows|length else 'Näytä kaikki ' ~ ahead.total }}</a>
-    </details>
     {% endif %}
     {% if can_edit_profiles and not is_hidden_tab %}
     <form method="post" class="targets-digest" action="{{ url_for('targets.digest_setting', **org_query) }}">
