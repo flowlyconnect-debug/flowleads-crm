@@ -24,6 +24,9 @@ from app.listings.target_services import (
     count_targets,
     waiting_summary,
     dismiss_targets,
+    DISMISS_REASONS,
+    dismiss_reason_counts,
+    set_dismiss_reason,
     enroll_transferred_leads,
     sequences_for_transfer,
     list_targets,
@@ -83,6 +86,7 @@ def _back(organization_id: int):
 
 _TRANSFERRED_KEY = "targets_transferred_lead_ids"
 _REQUESTED_KEY = "targets_access_requested"
+_DISMISSED_KEY = "targets_dismissed_match_ids"
 
 
 def _valid_assignee(organization_id: int, user_id: int | None) -> int | None:
@@ -269,6 +273,8 @@ def index():
             .order_by(Lead.id.asc())
             .all()
         )
+    # targets hidden by the request that just happened: the reason is asked once
+    just_dismissed = [str(i) for i in (session.pop(_DISMISSED_KEY, None) or [])]
     can_assign = current_user.role in ("admin", "superadmin")
     assignees = []
     if can_assign:
@@ -316,6 +322,9 @@ def index():
         filter_options=target_filter_options(organization_id, TABS[tab], filters, segment=TAB_SEGMENTS[tab]),
         sort_options=SORT_OPTIONS,
         transferred_leads=transferred_leads,
+        just_dismissed=just_dismissed,
+        dismiss_reasons=DISMISS_REASONS,
+        dismiss_reason_counts=dismiss_reason_counts(organization_id) if tab == "hidden" else {},
         assignees=assignees,
         transfer_sequences=sequences_for_transfer(organization_id) if TABS[tab] == "pending" else [],
         rows=target_rows(organization_id, pagination.items, wanted_types),
@@ -574,11 +583,23 @@ def digest_setting():
 @targets_bp.route("/dismiss", methods=["POST"])
 def dismiss():
     organization_id = resolve_organization_id()
-    count = dismiss_targets(organization_id, _selected_ids())
+    selected = _selected_ids()
+    count = dismiss_targets(organization_id, selected)
     if count:
         flash(_plural(count, "kohde piilotettu", "kohdetta piilotettu") + ".", "success")
+        session[_DISMISSED_KEY] = [i for i in selected if str(i).isdigit()][:200]
     else:
         flash("Valitse vähintään yksi kohde.", "warning")
+    return _back(organization_id)
+
+
+@targets_bp.route("/dismiss-reason", methods=["POST"])
+def dismiss_reason():
+    """Why the targets that were just hidden were hidden (one tap, optional)."""
+    organization_id = resolve_organization_id()
+    count = set_dismiss_reason(organization_id, request.form.getlist("match_ids"), request.form.get("reason") or "")
+    if count:
+        flash("Kiitos. Syy on tallennettu.", "success")
     return _back(organization_id)
 
 

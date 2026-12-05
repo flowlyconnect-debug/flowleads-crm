@@ -38,7 +38,9 @@ Full design: `docs/ARKKITEHTUURI_KOHDEKATALOGI.md`. In short:
   `app/search/constants.py::DEFAULT_TIMING_YEARS` 2 = this year and the next two, set by onboarding/invites for new
   profiles only; migration `a0b1c2d3e4f5` is a no-op: existing customer profiles are never changed; empty = any year; unknown years never exclude; `services.roll_timing_windows()` rematches when the year
   turns). Only a need goes to the closed **Ennakoi** section under the list (`?tab=need` shows all). Each row says why in
-  one sentence (`target_services.why_line`: furthest stage first, start year, estimate, contact). The less used filters
+  one sentence (`target_services.why_line`: furthest stage first, start year, estimate, contact), the start of the
+  source quote (`_evidence_line`, never for register estimates), the manager's phone as a `tel:` link and the
+  apartment count when `HousingCompany.apartments` is known. The less used filters
   (start year, building type, order, plain-language search, saved searches) sit under "Lisää hakuehtoja".
   Each renovation has a **stage** (`app/listings/stages.py`, `ListingRenovation.stage`: decided / planned / need; the
   Analyzer's `vaihe`, else rules on the evidence). Each match is scored (`housing.score_target`: stage 20, confidence 30,
@@ -69,12 +71,16 @@ Full design: `docs/ARKKITEHTUURI_KOHDEKATALOGI.md`. In short:
   "Sopivimmat ensin" and the score chip come from `app/listings/fit_services.py`, which learns from the
   organization's transferred and hidden targets, tests `tests/test_target_fit.py`) and a daily
   digest of new targets (scheduler job `target_digest`, `send_target_digests()`, per-organization switch
-  `OrganizationSettings.targets_digest_enabled`). Transfers can set the lead owner and start an email sequence
+  `OrganizationSettings.targets_digest_enabled`; the email lists the best new targets by name and reason,
+  `new_target_rows()`, never contact details). After hiding, the page asks once why (`DISMISS_REASONS`,
+  `ListingMatch.dismiss_reason`, `/targets/dismiss-reason`; optional, cleared on restore, not yet used by the
+  fit model). Tests: `tests/test_target_row_and_reasons.py`. Transfers can set the lead owner and start an email sequence
   for the new leads in the same action (`sequences_for_transfer()`, `enroll_transferred_leads()`; leads without
   an email are skipped and reported).
   The same transfer can put the new leads on the **Soittolista** (`/tasks/calls`, `app/tasks/call_list.py`):
   open tasks of type `call`, the lead's automatic "Ota yhteyttä" task becomes the call; one-click outcomes
   (`record_call_outcome`) log a `call` activity and move the task on. Tests: `tests/test_call_list.py`.
+  No call script on the list: the customers are sales professionals (user decision 12/2026).
 - Read models over what an organization already sees (`app/listings/insight_services.py`,
   `insight_routes.py`): **Isännöitsijät** (`/managers`) and the **taloyhtiökortti**
   (`/housing-companies/<listing_id>`, opened from a target name, a manager page or a lead; no nav item).
