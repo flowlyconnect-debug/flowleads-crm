@@ -474,3 +474,62 @@ def test_transfer_banner_opens_the_lead_and_rows_carry_contact_flags(app, client
     with app.app_context():
         lead = Lead.query.filter_by(organization_id=org_id).one()
     assert "Avaa liidi" in page and f'href="/leads/{lead.id}"' in page
+
+
+# --- size of the house: filter, order and the lead's facts -----------------------
+
+
+def _sized(ext, apartments):
+    from app.listings.models import HousingCompany
+
+    listing = _listing(ext)
+    if apartments is not None:
+        company = listing.housing or HousingCompany(name=listing.taloyhtio)
+        company.apartments = apartments
+        db.session.add(company)
+        db.session.flush()
+        listing.housing_id = company.id
+    else:
+        listing.housing_id = None
+    db.session.commit()
+    return listing
+
+
+def test_size_filter_and_order(app, client):
+    with app.app_context():
+        org, user = _org("size")
+        _profile(org)
+        _sized(1, 12)
+        _sized(2, 80)
+        _sized(3, None)
+        email = user.email
+
+        def names(**filters):
+            page = targets.list_targets(org.id, filters=filters)
+            return [m.listing.taloyhtio for m in page.items]
+
+        assert names(size="40") == ["As Oy Kohde 2"]
+        assert sorted(names(size="10")) == ["As Oy Kohde 1", "As Oy Kohde 2"]
+        assert len(names(size="roskaa")) == 3  # an unknown value never raises or hides
+        # largest first, unknown size last
+        assert names(sort="size") == ["As Oy Kohde 2", "As Oy Kohde 1", "As Oy Kohde 3"]
+
+    _login(client, email)
+    html = client.get("/targets?size=40").get_data(as_text=True)
+    assert "As Oy Kohde 2" in html and "As Oy Kohde 1" not in html
+    assert '<option value="40" selected>vähintään 40 asuntoa</option>' in html
+    assert "Suurimmat talot ensin" in html
+
+
+def test_lead_from_target_carries_the_apartment_count(app):
+    from app.leads.models import Lead
+    from app.leads.property_info import get_property_info_rows
+
+    with app.app_context():
+        org, user = _org("sizelead")
+        _profile(org)
+        _sized(1, 36)
+        targets.transfer_targets(org.id, _match_ids(org))
+        lead = Lead.query.filter_by(organization_id=org.id).one()
+        rows = {row["label"]: row["value"] for row in get_property_info_rows(lead.ai_contact_info)}
+        assert rows["Asuntoja"] == "36"

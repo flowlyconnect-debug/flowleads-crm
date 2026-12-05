@@ -1004,6 +1004,8 @@ def _lead_metadata(listing: Listing, profile: SearchProfile | None, renovation) 
         "yhteystieto_lahde": listing.contact_source or "",
         "rakennusvuosi": listing.build_year or "",
         "talotyyppi": listing.building_type or "",
+        # the housing company's size, a fact for the salesperson (no value estimate)
+        "asuntoja": getattr(listing.housing, "apartments", None) or "",
         **{key: getattr(listing, field) or "" for key, field in _CONTACT_META.items() if key.startswith(("hallitus", "huolto"))},
         **_office_meta(listing),
     }
