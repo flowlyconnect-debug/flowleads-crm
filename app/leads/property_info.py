@@ -25,6 +25,7 @@ PROPERTY_INFO_FIELDS: tuple[tuple[str, str, bool], ...] = (
     ("hinta", "Hinta", False),
     ("talotyyppi", "Talotyyppi", False),
     ("rakennusvuosi", "Rakennusvuosi", False),
+    ("asuntoja", "Asuntoja", False),
     ("remontin_ajankohta", "Remontin ajankohta", False),
 )
 # The listing's own address (oikotie_url / lahde_url) stays in the lead data

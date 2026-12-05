@@ -16,7 +16,7 @@ from sqlalchemy.orm import aliased, contains_eager, joinedload
 
 from app.extensions import db
 from app.listings.housing import company_group, company_outlook, org_company_listings, score_label, score_level, score_target
-from app.listings.models import Listing, ListingMatch, ListingRenovation, SavedTargetSearch
+from app.listings.models import HousingCompany, Listing, ListingMatch, ListingRenovation, SavedTargetSearch
 from app.listings.pts import pts_strip
 from app.listings.stages import best_stage, renovation_stage
 from app.listings.services import _best_renovation, _merge_into_lead, _now, materialize_match
@@ -533,6 +533,14 @@ def list_targets(
             .scalar_subquery()
         )
         query = query.order_by(first_year.is_(None), first_year.asc(), newest.desc(), Listing.id.desc())
+    elif sort == "size":
+        apartments = (
+            db.session.query(HousingCompany.apartments)
+            .filter(HousingCompany.id == Listing.housing_id)
+            .correlate(Listing)
+            .scalar_subquery()
+        )
+        query = query.order_by(apartments.is_(None), apartments.desc(), newest.desc(), Listing.id.desc())
     else:  # "newest"
         query = query.order_by(newest.desc(), Listing.id.desc())
     return query.paginate(page=max(1, page), per_page=per_page, error_out=False)
@@ -598,7 +606,10 @@ def _list_by_fit(organization_id: int, query, *, page: int, per_page: int):
 
 
 # Query-string keys of the Kohteet filter bar (kept across actions and pages).
-FILTER_KEYS = ("renovation", "region", "city", "year", "building", "contact", "sort")
+FILTER_KEYS = ("renovation", "region", "city", "year", "building", "size", "contact", "sort")
+# "Talon koko": at least this many apartments (HousingCompany.apartments). A
+# company whose size is not known is left out while the filter is on.
+SIZE_OPTIONS = (("10", "vähintään 10 asuntoa"), ("20", "vähintään 20 asuntoa"), ("40", "vähintään 40 asuntoa"), ("80", "vähintään 80 asuntoa"))
 SORT_OPTIONS = (
     ("", "Sopivimmat ensin"),
     ("newest", "Uusimmat ensin"),
@@ -606,6 +617,7 @@ SORT_OPTIONS = (
     ("confidence", "Varmimmat ensin"),
     ("city", "Kaupungin mukaan"),
     ("year", "Remontti alkaa ensin"),
+    ("size", "Suurimmat talot ensin"),
 )
 
 
@@ -646,6 +658,9 @@ def _apply_target_filters(query, filters: dict):
     building = (filters.get("building") or "").strip()
     if building:
         query = query.filter(Listing.building_type == building)
+    size = (filters.get("size") or "").strip()
+    if size.isdigit():
+        query = query.filter(Listing.housing_id.in_(db.session.query(HousingCompany.id).filter(HousingCompany.apartments >= int(size))))
     if filters.get("contact") == "1":
         query = query.filter(_company_wide(db.session.query(Listing.id).filter(_has_contact_clause())))
     return query

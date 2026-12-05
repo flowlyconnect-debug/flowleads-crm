@@ -133,7 +133,7 @@
       <noscript><button type="submit" class="btn btn-secondary btn-sm">Rajaa</button></noscript>
     </form>
 
-    {% set more_open = filters.get('year') or filters.get('building') or filters.get('sort') or asked or active_saved_id %}
+    {% set more_open = filters.get('year') or filters.get('building') or filters.get('size') or filters.get('sort') or asked or active_saved_id %}
     <details class="targets-more"{% if more_open %} open{% endif %}>
       <summary>Lisää hakuehtoja</summary>
       <div class="targets-more__filters">
@@ -149,6 +149,15 @@
         </label>
         {% endif %}
         {{ filter_select('building', 'Talotyyppi', filter_options.buildings, 'Kaikki talotyypit', 'targets-filter-form') }}
+        <label class="targets-filter">
+          <span class="targets-filter__label">Talon koko</span>
+          <select name="size" class="form-input targets-filter__select" onchange="this.form.submit()" form="targets-filter-form">
+            <option value="">Kaikki koot</option>
+            {% for value, label in size_options %}
+            <option value="{{ value }}"{% if filters.get('size') == value %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
         <label class="targets-filter targets-filter--sort">
           <span class="targets-filter__label">Järjestys</span>
           <select name="sort" class="form-input targets-filter__select" onchange="flSubmitFilters(this.form)" form="targets-filter-form">
