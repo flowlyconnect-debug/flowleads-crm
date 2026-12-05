@@ -19,24 +19,16 @@
         </p>
 
         {% if customers %}
-        <table>
-          <thead>
-            <tr>
-              <th>Asiakas</th>
-              <th>Hakuprofiilit</th>
-              <th>Liidejä</th>
-              <th>Viimeisin liidi</th>
-              <th>Tilaus</th>
-              <th>Toiminnot käytössä</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for row in customers %}
-            <tr>
-              <td>
-                {{ row.org.name }}
-                {% if not row.is_active %}<span class="badge badge-inactive">Ei aktiivinen</span>{% endif %}
+        <div class="customer-list">
+          {% for row in customers %}
+          {% set sub = row.subscription %}
+          <article class="customer-card" aria-labelledby="customer-{{ row.org.id }}">
+            <header class="customer-card__head">
+              <div class="customer-card__id">
+                <h2 class="customer-card__name" id="customer-{{ row.org.id }}">
+                  {{ row.org.name }}
+                  {% if not row.is_active %}<span class="badge badge-inactive">Ei aktiivinen</span>{% endif %}
+                </h2>
                 {% if row.admin_email %}
                 <div class="text-muted text-sm">{{ row.admin_email }}</div>
                 {% elif row.open_invite %}
@@ -53,113 +45,145 @@
                 {% if row.password_pending %}
                 <div class="text-muted text-sm">Väliaikainen salasana vaihtamatta</div>
                 {% endif %}
-              </td>
-              <td>
-                {% for profile in row.profiles %}
-                <div style="margin-bottom:0.35rem;">
-                  <a href="{{ url_for('settings.search_profiles_list', organization_id=row.org.id, id=profile.id) }}">{{ profile.name }}</a>
-                  {% if profile.is_active %}
-                  <span class="badge badge-active">Aktiivinen</span>
+              </div>
+              <dl class="customer-card__facts">
+                <div><dt>Liidejä</dt><dd>{{ row.lead_count }}</dd></div>
+                <div><dt>Viimeisin liidi</dt><dd>{{ row.last_search_label }}</dd></div>
+                <div><dt>Kohteet</dt><dd><a href="{{ url_for('targets.index', organization_id=row.org.id) }}">{{ row.pending_matches }} {{ 'kohde' if row.pending_matches == 1 else 'kohdetta' }} saatavilla</a></dd></div>
+              </dl>
+              <div class="customer-card__open">
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('analytics.dashboard', organization_id=row.org.id) }}">Avaa</a>
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('settings.search_profiles_list', organization_id=row.org.id) }}">Muokkaa</a>
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('settings.team_members', organization_id=row.org.id) }}">Käyttäjät</a>
+              </div>
+            </header>
+
+            <div class="customer-rows">
+              <div class="customer-row">
+                <div class="customer-row__label">Hakuprofiilit</div>
+                <div class="customer-row__value">
+                  {% for profile in row.profiles %}
+                  <div class="customer-profile">
+                    <a href="{{ url_for('settings.search_profiles_list', organization_id=row.org.id, id=profile.id) }}">{{ profile.name }}</a>
+                    {% if profile.is_active %}
+                    <span class="badge badge-active">Aktiivinen</span>
+                    {% else %}
+                    <span class="badge badge-inactive">Pois</span>
+                    <form method="post" action="{{ url_for('admin.activate_source_route', profile_id=profile.id) }}" style="display:inline;">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-primary btn-sm">Aktivoi</button>
+                    </form>
+                    {% endif %}
+                  </div>
                   {% else %}
-                  <span class="badge badge-inactive">Pois</span>
-                  <form method="post" action="{{ url_for('admin.activate_source_route', profile_id=profile.id) }}" style="display:inline;">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="btn btn-primary btn-sm">Aktivoi</button>
-                  </form>
-                  {% endif %}
+                  <span class="text-muted text-sm">Ei hakuprofiileja</span>
+                  {% endfor %}
                 </div>
-                {% else %}
-                —
-                {% endfor %}
-              </td>
-              <td>
-                {{ row.lead_count }}
-                <div class="text-muted text-sm">
-                  <a href="{{ url_for('targets.index', organization_id=row.org.id) }}">{{ row.pending_matches }} {{ 'kohde' if row.pending_matches == 1 else 'kohdetta' }} saatavilla</a>
-                  {% if row.waiting.queued or row.waiting.below %}<br>{{ row.waiting.queued }} jonossa, {{ row.waiting.below }} alle luokan{% endif %}
-                </div>
-                <form method="post" action="{{ url_for('admin.set_customer_visibility_route', organization_id=row.org.id) }}" class="customer-sub-form">
+              </div>
+
+              <div class="customer-row">
+                <div class="customer-row__label">Tilaus</div>
+                <form method="post" action="{{ url_for('billing.admin_subscription_route', organization_id=row.org.id) }}" class="customer-row__value customer-line">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <label class="text-sm" for="limit-{{ row.org.id }}">Näkyvissä enintään (0 = ei rajaa)</label>
-                  <input type="number" min="0" max="5000" step="1" name="limit" id="limit-{{ row.org.id }}" value="{{ row.visible_limit }}" class="form-input form-input--compact" style="width:5.5rem;" title="0 = kaikki">
+                  <span class="badge {{ 'badge-active' if sub.can_use else 'badge-inactive' }}">{{ sub.label }}</span>
+                  <span class="text-muted text-sm">
+                    {{ sub.plan_name }}
+                    {% if sub.status == 'cancelled' %}· käytössä {{ sub.last_day }} asti{% endif %}
+                  </span>
+                  <span class="customer-line customer-line--end">
+                    <select name="plan" class="form-input form-input--compact" aria-label="Paketti">
+                      {% for plan in plans %}<option value="{{ plan.key }}"{% if row.org.plan == plan.key %} selected{% endif %}>{{ plan.name }}</option>{% endfor %}
+                    </select>
+                    <button type="submit" name="action" value="activate" class="btn btn-secondary btn-sm">Sopimus voimaan</button>
+                    {% if sub.can_use %}<button type="submit" name="action" value="end" class="btn btn-secondary btn-sm" onclick="return confirm('Päätetäänkö sopimus heti?');">Päätä</button>{% endif %}
+                  </span>
+                </form>
+              </div>
+
+              <div class="customer-row">
+                <div class="customer-row__label">Kohteiden käyttö</div>
+                <form method="post" action="{{ url_for('admin.set_customer_targets_route', organization_id=row.org.id) }}" class="customer-row__value customer-line"
+                      data-name="{{ row.org.name }}"
+                      {% if row.org.targets_enabled %}onsubmit="return confirm('Otetaanko kohteiden käyttö pois asiakkaalta ' + this.dataset.name + '? Asiakas näkee kohteiden määrän, mutta ei pääse kohteisiin. Liidit säilyvät.');"{% endif %}>
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="enabled" value="{{ '0' if row.org.targets_enabled else '1' }}">
+                  <span class="badge {{ 'badge-active' if row.org.targets_enabled else 'badge-inactive' }}">{{ 'Kohteet käytössä' if row.org.targets_enabled else 'Kohteet pois' }}</span>
+                  {% if row.waiting.queued or row.waiting.below %}<span class="text-muted text-sm">{{ row.waiting.queued }} jonossa, {{ row.waiting.below }} alle luokan</span>{% endif %}
+                  <span class="customer-line customer-line--end">
+                    <button type="submit" class="btn btn-secondary btn-sm">{{ 'Ota pois' if row.org.targets_enabled else 'Ota käyttöön' }}</button>
+                  </span>
+                </form>
+              </div>
+
+              <div class="customer-row">
+                <label class="customer-row__label" for="limit-{{ row.org.id }}">Näkyvissä enintään <span class="customer-row__hint">0 = ei rajaa</span></label>
+                <form method="post" action="{{ url_for('admin.set_customer_visibility_route', organization_id=row.org.id) }}" class="customer-row__value customer-line">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="number" min="0" max="5000" step="1" name="limit" id="limit-{{ row.org.id }}" value="{{ row.visible_limit }}" class="form-input form-input--compact" title="0 = kaikki">
                   <select name="min_tier" class="form-input form-input--compact" aria-label="Näytettävät luokat"
                           title="A = kuumat, B = hyvät, C = seurattavat. Tarve-kohteilla on oma välilehtensä.">
                     <option value="A"{% if row.min_tier == 'A' %} selected{% endif %}>Luokka A</option>
                     <option value="B"{% if row.min_tier == 'B' %} selected{% endif %}>Luokat A–B</option>
                     <option value="C"{% if row.min_tier == 'C' %} selected{% endif %}>Luokat A–C</option>
                   </select>
-                  <button type="submit" class="btn btn-secondary btn-sm">Tallenna</button>
+                  <span class="customer-line customer-line--end">
+                    <button type="submit" class="btn btn-secondary btn-sm">Tallenna</button>
+                  </span>
                 </form>
-                <form method="post" action="{{ url_for('admin.set_customer_export_limit_route', organization_id=row.org.id) }}" class="customer-sub-form">
+              </div>
+
+              <div class="customer-row">
+                <label class="customer-row__label" for="export-{{ row.org.id }}">Vientiraja / päivä <span class="customer-row__hint">tyhjä = {{ config.get('EXPORT_DAILY_ROWS', 200) }}, 0 = ei rajaa</span></label>
+                <form method="post" action="{{ url_for('admin.set_customer_export_limit_route', organization_id=row.org.id) }}" class="customer-row__value customer-line">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <label class="text-sm" for="export-{{ row.org.id }}">Vientiraja / päivä (tyhjä = {{ config.get('EXPORT_DAILY_ROWS', 200) }}, 0 = ei rajaa)</label>
                   <input type="number" min="0" max="100000" step="1" name="export_limit" id="export-{{ row.org.id }}"
                          value="{{ row.org.export_daily_limit if row.org.export_daily_limit is not none else '' }}"
-                         placeholder="{{ config.get('EXPORT_DAILY_ROWS', 200) }}" class="form-input form-input--compact" style="width:5.5rem;">
-                  <button type="submit" class="btn btn-secondary btn-sm">Tallenna</button>
+                         placeholder="{{ config.get('EXPORT_DAILY_ROWS', 200) }}" class="form-input form-input--compact">
+                  <span class="customer-line customer-line--end">
+                    <button type="submit" class="btn btn-secondary btn-sm">Tallenna</button>
+                  </span>
                 </form>
-                <form method="post" action="{{ url_for('admin.set_customer_targets_route', organization_id=row.org.id) }}" class="customer-sub-form"
-                      data-name="{{ row.org.name }}"
-                      {% if row.org.targets_enabled %}onsubmit="return confirm('Otetaanko kohteiden käyttö pois asiakkaalta ' + this.dataset.name + '? Asiakas näkee kohteiden määrän, mutta ei pääse kohteisiin. Liidit säilyvät.');"{% endif %}>
+              </div>
+
+              <div class="customer-row">
+                <div class="customer-row__label">Toiminnot käytössä</div>
+                <form method="post" action="{{ url_for('admin.update_customer_features_route', organization_id=row.org.id) }}" class="customer-row__value customer-line">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <input type="hidden" name="enabled" value="{{ '0' if row.org.targets_enabled else '1' }}">
-                  <span class="badge {{ 'badge-active' if row.org.targets_enabled else 'badge-inactive' }}">{{ 'Kohteet käytössä' if row.org.targets_enabled else 'Kohteet pois' }}</span>
-                  <button type="submit" class="btn btn-secondary btn-sm">{{ 'Ota pois' if row.org.targets_enabled else 'Ota käyttöön' }}</button>
+                  <span class="customer-features">
+                    {% for key, label in feature_catalog.items() %}
+                    <label class="form-check">
+                      <input type="checkbox" name="features" value="{{ key }}"
+                        {% if key in row.enabled_features %}checked{% endif %}>
+                      {{ label }}
+                    </label>
+                    {% endfor %}
+                  </span>
+                  <span class="customer-line customer-line--end">
+                    <button type="submit" class="btn btn-secondary btn-sm">Tallenna</button>
+                  </span>
                 </form>
-              </td>
-              <td>{{ row.last_search_label }}</td>
-              <td>
-                {% set sub = row.subscription %}
-                <span class="badge {{ 'badge-active' if sub.can_use else 'badge-inactive' }}">{{ sub.label }}</span>
-                <div class="text-muted text-sm">
-                  {{ sub.plan_name }}
-                  {% if sub.status == 'cancelled' %}· käytössä {{ sub.last_day }} asti{% endif %}
-                </div>
-                <form method="post" action="{{ url_for('billing.admin_subscription_route', organization_id=row.org.id) }}" class="customer-sub-form">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <select name="plan" class="form-input form-input--compact" aria-label="Paketti">
-                    {% for plan in plans %}<option value="{{ plan.key }}"{% if row.org.plan == plan.key %} selected{% endif %}>{{ plan.name }}</option>{% endfor %}
-                  </select>
-                  <button type="submit" name="action" value="activate" class="btn btn-secondary btn-sm">Sopimus voimaan</button>
-                  {% if sub.can_use %}<button type="submit" name="action" value="end" class="btn btn-secondary btn-sm" onclick="return confirm('Päätetäänkö sopimus heti?');">Päätä</button>{% endif %}
-                </form>
-              </td>
-              <td>
-                <form method="post" action="{{ url_for('admin.update_customer_features_route', organization_id=row.org.id) }}">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  {% for key, label in feature_catalog.items() %}
-                  <label class="form-check">
-                    <input type="checkbox" name="features" value="{{ key }}"
-                      {% if key in row.enabled_features %}checked{% endif %}>
-                    {{ label }}
-                  </label>
-                  {% endfor %}
-                  <button type="submit" class="btn btn-secondary btn-sm">Tallenna</button>
-                </form>
-              </td>
-              <td>
-                <a class="btn btn-secondary btn-sm" href="{{ url_for('analytics.dashboard', organization_id=row.org.id) }}">Avaa</a>
-                <a class="btn btn-secondary btn-sm" href="{{ url_for('settings.search_profiles_list', organization_id=row.org.id) }}">Muokkaa</a>
-                <a class="btn btn-secondary btn-sm" href="{{ url_for('settings.team_members', organization_id=row.org.id) }}">Käyttäjät</a>
-                <form method="post" action="{{ url_for('admin.set_customer_active_route', organization_id=row.org.id) }}" style="display:inline;"
-                      data-name="{{ row.org.name }}"
-                      {% if row.org.is_active %}onsubmit="return confirm('Poistetaanko ' + this.dataset.name + ' käytöstä? Sen käyttäjät eivät pääse kirjautumaan. Tiedot säilyvät.');"{% endif %}>
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <input type="hidden" name="active" value="{{ '0' if row.org.is_active else '1' }}">
-                  <button type="submit" class="btn btn-secondary btn-sm">{{ 'Poista käytöstä' if row.org.is_active else 'Ota käyttöön' }}</button>
-                </form>
-                <form method="post" action="{{ url_for('admin.delete_customer_route', organization_id=row.org.id) }}" style="display:inline;"
-                      data-name="{{ row.org.name }}"
-                      onsubmit="var n = prompt('Poistetaanko ' + this.dataset.name + ' PYSYVÄSTI käyttäjineen, liideineen ja kohteineen? Tätä ei voi perua. Kirjoita organisaation nimi vahvistukseksi:'); if (n === null) return false; this.confirm_name.value = n; return true;">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <input type="hidden" name="confirm_name" value="">
-                  <button type="submit" class="btn btn-danger btn-sm">Poista pysyvästi</button>
-                </form>
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+              </div>
+            </div>
+
+            <footer class="customer-card__foot">
+              <form method="post" action="{{ url_for('admin.set_customer_active_route', organization_id=row.org.id) }}"
+                    data-name="{{ row.org.name }}"
+                    {% if row.org.is_active %}onsubmit="return confirm('Poistetaanko ' + this.dataset.name + ' käytöstä? Sen käyttäjät eivät pääse kirjautumaan. Tiedot säilyvät.');"{% endif %}>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="active" value="{{ '0' if row.org.is_active else '1' }}">
+                <button type="submit" class="btn btn-secondary btn-sm">{{ 'Poista käytöstä' if row.org.is_active else 'Ota käyttöön' }}</button>
+              </form>
+              <form method="post" action="{{ url_for('admin.delete_customer_route', organization_id=row.org.id) }}"
+                    data-name="{{ row.org.name }}"
+                    onsubmit="var n = prompt('Poistetaanko ' + this.dataset.name + ' PYSYVÄSTI käyttäjineen, liideineen ja kohteineen? Tätä ei voi perua. Kirjoita organisaation nimi vahvistukseksi:'); if (n === null) return false; this.confirm_name.value = n; return true;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="confirm_name" value="">
+                <button type="submit" class="btn btn-danger btn-sm">Poista pysyvästi</button>
+              </form>
+            </footer>
+          </article>
+          {% endfor %}
+        </div>
         {% else %}
         <p>Ei asiakkaita vielä. <a href="{{ url_for('admin.create_customer_route') }}">Luo ensimmäinen asiakas</a>.</p>
         {% endif %}
@@ -167,5 +191,4 @@
     </div>
   </div>
 </div>
-<style>.customer-sub-form { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }</style>
 {% endblock %}
