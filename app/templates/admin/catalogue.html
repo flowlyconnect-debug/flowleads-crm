@@ -98,6 +98,13 @@
           <button type="submit" class="btn btn-primary">Tuo toimistot</button>
           <a href="{{ url_for('admin.catalogue_offices_template') }}" class="btn btn-secondary">Lataa mallitiedosto</a>
         </form>
+        {% if offices_missing.offices %}
+        <p style="margin-top:0.75rem;">
+          {{ offices_missing.listings }} kohteelta puuttuu puhelinnumero, vaikka isännöitsijän nimi on tiedossa
+          ({{ offices_missing.offices }} toimistoa).
+          <a href="{{ url_for('admin.catalogue_offices') }}">Täytä toimistojen numerot</a>
+        </p>
+        {% endif %}
 
         <h2 class="form-section-title" style="margin-top:1.5rem;">Maakunnat</h2>
         <table>

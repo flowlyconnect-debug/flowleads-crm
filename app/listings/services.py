@@ -1316,39 +1316,11 @@ def claim_contacts(*, limit: int, now: datetime | None = None) -> dict:
     return {"listings": [_listing_brief(l) for l in claimed]}
 
 
-def save_contacts(listing_id: int, payload: dict, *, now: datetime | None = None) -> dict:
+def update_leads_from_listing(listing: Listing) -> int:
+    """Leads made from this listing (or joined to it) get the contact details
+    the listing has now. Commits per lead; returns how many were updated."""
     from app.api.services import ApiServiceError, upsert_lead
     from app.leads.models import Lead
-
-    now = now or _now()
-    listing = _get_listing(listing_id)
-    status = payload.get("status")
-    if status not in ("done", "not_found", "failed"):
-        raise ListingServiceError("status must be done, not_found or failed")
-
-    listing.contact_claimed_at = None
-    if status == "failed":
-        listing.contact_status = (
-            "not_found" if listing.contact_attempts >= _cfg("LISTING_MAX_ATTEMPTS") else "pending"
-        )
-        db.session.commit()
-        return {"status": listing.contact_status, "leads_updated": 0}
-
-    fields = {
-        "isannoitsija": _clean(payload.get("isannoitsija"), 255),
-        "isannoitsija_puh": _clean(payload.get("phone"), 50),
-        "isannoitsija_email": _clean(payload.get("email"), 255),
-        "isannoitsija_website": _clean(payload.get("website"), 500),
-    }
-    if fields["isannoitsija_email"] and "@" not in fields["isannoitsija_email"]:
-        fields["isannoitsija_email"] = None
-    for key, value in fields.items():
-        if value and not getattr(listing, key):
-            setattr(listing, key, value)
-    if (fields["isannoitsija_puh"] or fields["isannoitsija_email"]) and not listing.contact_source:
-        listing.contact_source = _clean(payload.get("source"), 50) or "fallback"
-    listing.contact_status = "done" if listing.has_contact else "not_found"
-    db.session.commit()
 
     updated = 0
     matches = ListingMatch.query.filter(
@@ -1390,6 +1362,46 @@ def save_contacts(listing_id: int, payload: dict, *, now: datetime | None = None
         except ApiServiceError as exc:
             db.session.rollback()
             logger.warning("Contact update for lead %s failed: %s", match.lead_id, exc.message)
+    return updated
+
+
+def save_contacts(listing_id: int, payload: dict, *, now: datetime | None = None) -> dict:
+    now = now or _now()
+    listing = _get_listing(listing_id)
+    status = payload.get("status")
+    if status not in ("done", "not_found", "failed"):
+        raise ListingServiceError("status must be done, not_found or failed")
+
+    listing.contact_claimed_at = None
+    if status == "failed":
+        listing.contact_status = (
+            "not_found" if listing.contact_attempts >= _cfg("LISTING_MAX_ATTEMPTS") else "pending"
+        )
+        db.session.commit()
+        return {"status": listing.contact_status, "leads_updated": 0}
+
+    fields = {
+        "isannoitsija": _clean(payload.get("isannoitsija"), 255),
+        "isannoitsija_puh": _clean(payload.get("phone"), 50),
+        "isannoitsija_email": _clean(payload.get("email"), 255),
+        "isannoitsija_website": _clean(payload.get("website"), 500),
+    }
+    if fields["isannoitsija_email"] and "@" not in fields["isannoitsija_email"]:
+        fields["isannoitsija_email"] = None
+    from app.listings.contacts import OFFICE_SOURCE
+
+    # a number shared from the office record (switchboard) gives way to the
+    # manager's own number when the Enricher finds one
+    from_office = listing.contact_source == OFFICE_SOURCE
+    for key, value in fields.items():
+        if value and (not getattr(listing, key) or (from_office and key in ("isannoitsija_puh", "isannoitsija_email"))):
+            setattr(listing, key, value)
+    if (fields["isannoitsija_puh"] or fields["isannoitsija_email"]) and (not listing.contact_source or from_office):
+        listing.contact_source = _clean(payload.get("source"), 50) or "fallback"
+    listing.contact_status = "done" if listing.has_contact else "not_found"
+    db.session.commit()
+
+    updated = update_leads_from_listing(listing)
     return {"status": listing.contact_status, "leads_updated": updated}
 
 

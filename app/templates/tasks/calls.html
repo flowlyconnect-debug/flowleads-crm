@@ -57,6 +57,7 @@
         <a class="call-card__phone" href="tel:{{ row.phone|replace(' ', '') }}">
           {{ row.phone }}
         </a>
+        {% if row.office_phone %}<p class="text-muted text-sm" style="margin:2px 0 0;">Toimiston numero</p>{% endif %}
         {% else %}
         <p class="call-card__nophone">Puhelinnumero puuttuu</p>
         {% endif %}

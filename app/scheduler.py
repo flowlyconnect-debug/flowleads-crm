@@ -316,6 +316,14 @@ def register_scheduler_jobs(scheduler: BlockingScheduler, app) -> None:
                 from app.listings.normalize import normalize_old_contacts
 
                 normalize_old_contacts()  # phone numbers and e-mails of older listings in one form
+                from app.listings.contacts import apply_office_contacts, learn_office_phones
+
+                try:
+                    learn_office_phones()  # a number several managers of an office share is the office's
+                    apply_office_contacts()  # listings without a number get their office's
+                except Exception:
+                    db.session.rollback()
+                    logger.exception("Sharing office contacts failed")
                 from app.listings.housing_registry import resolve_listings
 
                 resolve_listings()  # each listing to its taloyhtiö (one company across sources)

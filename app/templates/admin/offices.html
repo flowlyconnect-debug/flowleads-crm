@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_macros.html" import settings_nav with context %}
+{% block title %}Isännöitsijöiden numerot — Hallinta{% endblock %}
+{% block content %}
+<div class="settings-page">
+  <div class="settings-layout">
+    {{ settings_nav('catalogue') }}
+    <div class="settings-content">
+      <div class="settings-panel settings-panel--wide">
+        <header class="settings-panel__header">
+          <h1 class="settings-panel__title">Isännöitsijöiden numerot</h1>
+          <p class="settings-panel__subtitle">
+            Toimistot, joiden kohteilta puuttuu puhelinnumero, suurimmat ensin. Kun tallennat toimiston vaihteen,
+            se tulee heti kaikille toimiston numerottomille kohteille ja niistä tehdyille liideille.
+          </p>
+        </header>
+
+        <p style="margin:0;font-weight:600;">
+          {{ data.listings }} kohdetta ilman numeroa, {{ data.offices }} toimistoa{% if data.rows|length < data.offices %}.
+          Listalla {{ data.rows|length }} suurinta ({{ data.shown_listings }} kohdetta){% endif %}.
+        </p>
+
+        <p style="margin:1rem 0;display:flex;gap:0.75rem;flex-wrap:wrap;">
+          <a href="{{ url_for('admin.catalogue_offices_missing_csv') }}" class="btn btn-secondary">Lataa lista CSV:nä</a>
+          <a href="{{ url_for('admin.catalogue_status') }}" class="btn btn-secondary">Tuo täytetty lista</a>
+        </p>
+        <p class="text-muted text-sm">
+          Yksittäisen isännöitsijän suoraa numeroa ei jaeta muille kohteille. Vain toimiston yhteinen numero jaetaan,
+          ja liidillä se näkyy toimiston numerona. Kohteet, joilla ei ole isännöitsijän nimeä, eivät ole tällä listalla.
+        </p>
+
+        {% if data.rows %}
+        <div class="customer-card" style="margin-top:1rem;">
+          <div class="customer-rows">
+            {% for row in data.rows %}
+            <div class="customer-row office-row">
+              <div class="customer-row__label">
+                {{ row.name }}
+                <span class="customer-row__hint">
+                  {{ row.listings }} {{ 'kohde' if row.listings == 1 else 'kohdetta' }}{% if row.targets %} · {{ row.targets }} {{ 'osuma' if row.targets == 1 else 'osumaa' }} asiakkailla{% endif %}
+                </span>
+              </div>
+              <form method="post" action="{{ url_for('admin.catalogue_office_save') }}" class="customer-row__value customer-line office-line">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="name" value="{{ row.name }}">
+                <input type="tel" name="puhelin" class="form-input form-input--compact" placeholder="Vaihde" aria-label="Toimiston puhelinnumero: {{ row.name }}" required>
+                <input type="email" name="email" class="form-input form-input--compact" placeholder="Sähköposti (vapaaehtoinen)" aria-label="Toimiston sähköposti: {{ row.name }}"
+                       value="{{ (row.office.email if row.office else '') or '' }}">
+                <span class="customer-line customer-line--end">
+                  <button type="submit" class="btn btn-secondary btn-sm">Tallenna</button>
+                </span>
+              </form>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% else %}
+        <p style="margin-top:1rem;">Jokaisella kohteella, jolla on isännöitsijän nimi, on myös puhelinnumero.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
