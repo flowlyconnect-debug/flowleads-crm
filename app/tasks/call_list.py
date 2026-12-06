@@ -28,6 +28,7 @@ AUTO_TASK_TITLE = "Ota yhteyttä"  # TaskService.create_auto_tasks("new_lead")
 # outcome -> (label logged on the lead, what happens to the task)
 OUTCOMES: dict[str, str] = {
     "no_answer": "Ei vastannut",
+    "callback": "Soita uudelleen",
     "offer": "Pyysi tarjouksen",
     "meeting": "Tapaaminen sovittu",
     "not_interested": "Ei kiinnostunut",
@@ -167,6 +168,30 @@ def call_row(task: Task, now: datetime | None = None) -> dict:
     }
 
 
+def _stage_named(organization_id: int, names: set[str]):
+    from app.leads.models import PipelineStage
+
+    stages = PipelineStage.query.filter_by(organization_id=organization_id).order_by(PipelineStage.order_index).all()
+    return next((stage for stage in stages if (stage.name or "").strip().lower() in names), None), stages
+
+
+def _mark_contacted(lead: Lead, organization_id: int, user_id: int) -> None:
+    """A lead still in the first stage moves to "Kontaktoitu" once someone has
+    answered. Organisations without a stage of that name are left alone."""
+    contacted, stages = _stage_named(organization_id, {"kontaktoitu", "contacted"})
+    if contacted is None or not stages or lead.stage_id != stages[0].id or contacted.id == stages[0].id:
+        return
+    LeadService.move_stage(lead.id, contacted.id, organization_id, user_id)
+
+
+def _when_label(when: datetime) -> str:
+    local = _aware(when).astimezone(HELSINKI)
+    return f"{local.day}.{local.month}.{local.year} klo {local.hour}.{local.minute:02d}"
+
+
+MEETING_MINUTES = 60
+
+
 def record_call_outcome(
     task_id: int,
     organization_id: int,
@@ -174,37 +199,63 @@ def record_call_outcome(
     user_id: int,
     outcome: str,
     note: str | None = None,
+    when: datetime | None = None,
+    lost_reason: str | None = None,
     now: datetime | None = None,
-) -> Task:
-    """Log the call on the lead and move the task on:
-    no answer -> the same call tomorrow morning; offer -> done, plus a
-    "Tee tarjous" task for tomorrow; meeting / not interested -> done."""
+) -> dict:
+    """Log the call on the lead and do what the result means, so nothing is
+    entered twice:
+
+    - no answer -> the same call tomorrow morning
+    - callback -> the same call at `when` (tomorrow morning without a time)
+    - offer -> done, a draft proposal for the lead and a "Tee tarjous" task
+    - meeting -> done, and with `when` a calendar entry for the meeting
+    - not interested -> done, and with `lost_reason` the lead is marked lost
+
+    An answered call moves a lead from the first stage to "Kontaktoitu".
+    Returns {"task", "proposal", "event", "lost", "when"}; the caller commits."""
     if outcome not in OUTCOMES:
         raise TaskServiceError("Invalid call outcome.", "validation_error")
     now = now or _utc_now()
     task = get_task_for_org(task_id, organization_id)
     if task.type != "call" or task.status not in OPEN_STATUSES:
         raise TaskServiceError("This call is already handled.", "validation_error")
+    when = _aware(when) if when is not None else None
+    if when is not None and outcome in ("callback", "meeting") and when < now - timedelta(minutes=5):
+        raise TaskServiceError("Ajankohta on menneisyydessä.", "validation_error")
+    result = {"task": task, "proposal": None, "event": None, "lost": False, "when": None}
     label = OUTCOMES[outcome]
     note = (note or "").strip()[:1000] or None
-    if task.lead_id:
+    lead = db.session.get(Lead, task.lead_id) if task.lead_id else None
+    if outcome == "callback":
+        result["when"] = when or next_morning(now)
+        label = f"{label} {_when_label(result['when'])}"
+    elif outcome == "meeting" and when is not None:
+        result["when"] = when
+        label = f"{label} {_when_label(when)}"
+    if lead is not None:
         LeadService.log_activity(
-            task.lead_id,
+            lead.id,
             user_id,
             "call",
             content=f"{label}: {note}" if note else label,
             metadata={"outcome": outcome, "task_id": task.id},
         )
-        lead = db.session.get(Lead, task.lead_id)
-        if lead is not None and outcome != "no_answer":
+        if outcome != "no_answer":
             lead.last_contacted_at = now
-    if outcome == "no_answer":
-        task.due_date = next_morning(now)
+    if outcome in ("no_answer", "callback"):
+        task.due_date = result["when"] or next_morning(now)
         task.updated_at = now
         db.session.flush()
-        return task
+        return result
     TaskService.complete(task.id, organization_id, user_id)
-    if outcome == "offer" and task.lead_id:
+    if lead is None:
+        db.session.flush()
+        return result
+    if outcome == "offer":
+        from app.proposals.services import ProposalService
+
+        result["proposal"] = ProposalService.create(lead.id, {}, user_id, organization_id)
         TaskService.create(
             {
                 "title": "Tee tarjous",
@@ -215,7 +266,32 @@ def record_call_outcome(
             },
             organization_id,
             user_id,
-            lead_id=task.lead_id,
+            lead_id=lead.id,
         )
+        _mark_contacted(lead, organization_id, user_id)
+    elif outcome == "meeting":
+        if when is not None:
+            from app.calendar.services import CalendarService
+
+            # an entry in the caller's calendar only: no invitation is sent
+            result["event"] = CalendarService.create_event(
+                task.assigned_to or user_id,
+                lead.id,
+                f"Tapaaminen — {lead.company or lead.display_name}"[:200],
+                when,
+                when + timedelta(minutes=MEETING_MINUTES),
+                description=note,
+                attendees=[],
+                video_meeting=False,
+                organization_id=organization_id,
+            )
+        _mark_contacted(lead, organization_id, user_id)
+    elif outcome == "not_interested" and (lost_reason or "").strip():
+        lost, _ = _stage_named(organization_id, {"hävitty", "lost", "closed lost"})
+        if lost is not None and lead.status != "archived":
+            LeadService.move_stage(
+                lead.id, lost.id, organization_id, user_id, lost_reason=lost_reason, lost_reason_note=note
+            )
+            result["lost"] = True
     db.session.flush()
-    return task
+    return result

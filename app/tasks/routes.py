@@ -346,9 +346,27 @@ def complete_task(task_id: int):
 
 
 
+def _today_helsinki() -> str:
+    from zoneinfo import ZoneInfo
+
+    return datetime.now(ZoneInfo("Europe/Helsinki")).date().isoformat()
+
+
+def _created_proposal(organization_id: int):
+    """The draft proposal the last "Pyysi tarjouksen" made (?proposal=<id>), for
+    the link on the call list."""
+    from app.proposals.models import Proposal
+
+    proposal_id = request.args.get("proposal", type=int)
+    if not proposal_id:
+        return None
+    return Proposal.query.filter_by(id=proposal_id, organization_id=organization_id).first()
+
+
 @tasks_bp.route("/calls")
 def call_list_page():
     """Soittolista: today's and overdue calls in order, one-click outcomes."""
+    from app.leads.services import LOST_REASON_LABELS
     from app.tasks.call_list import OUTCOMES, call_list, call_row
 
     organization_id = resolve_organization_id()
@@ -359,6 +377,9 @@ def call_list_page():
         rows=[call_row(task) for task in data["due"]],
         upcoming=data["upcoming"],
         outcomes=OUTCOMES,
+        lost_reasons=LOST_REASON_LABELS,
+        today=_today_helsinki(),
+        created_proposal=_created_proposal(organization_id),
         show_all=show_all,
         can_show_all=can_assign_to_others(),
         org_query=_org_query_suffix(organization_id),
@@ -367,33 +388,59 @@ def call_list_page():
 
 @tasks_bp.route("/<int:task_id>/call-outcome", methods=["POST"])
 def call_outcome(task_id: int):
-    from app.tasks.call_list import OUTCOMES, record_call_outcome
+    from app.calendar.services import CalendarServiceError
+    from app.leads.services import LeadServiceError
+    from app.proposals.services import ProposalServiceError
+    from app.tasks.call_list import OUTCOMES, _when_label, record_call_outcome
 
     organization_id = resolve_organization_id()
     outcome = request.form.get("outcome", "")
+    done: dict = {}
     try:
         task = get_task_for_org(task_id, organization_id)
         if current_user.role == "user" and task.assigned_to != current_user.id:
             raise TaskServiceError("You can only record your own calls.", "forbidden")
-        record_call_outcome(
+        when = None
+        # the date and time fields of the chosen result ("callback_*", "meeting_*")
+        day = (request.form.get(f"{outcome}_date") or "").strip()
+        clock = (request.form.get(f"{outcome}_time") or "").strip() or "09:00"
+        if day:
+            from app import helsinki_to_utc
+
+            try:
+                when = helsinki_to_utc(datetime.strptime(f"{day} {clock}", "%Y-%m-%d %H:%M"))
+            except ValueError:
+                raise TaskServiceError("Tarkista päivä ja kellonaika.", "validation_error")
+        result = record_call_outcome(
             task_id,
             organization_id,
             user_id=current_user.id,
             outcome=outcome,
             note=request.form.get("note"),
+            when=when,
+            lost_reason=request.form.get("lost_reason"),
         )
         db.session.commit()
         label = OUTCOMES[outcome]
         if outcome == "no_answer":
             flash(f"{label}. Puhelu siirtyi huomisaamuun.", "info")
+        elif outcome == "callback":
+            flash(f"Puhelu siirtyi: {_when_label(result['when'])}.", "info")
         elif outcome == "offer":
-            flash(f"{label}. Tehtävä Tee tarjous lisättiin huomiselle.", "success")
+            flash(f"{label}. Tarjousluonnos luotiin ja tehtävä Tee tarjous lisättiin huomiselle.", "success")
+            if result["proposal"] is not None:
+                done["proposal"] = result["proposal"].id
+        elif outcome == "meeting" and result["event"] is not None:
+            flash(f"{label}. Tapaaminen on kalenterissa: {_when_label(result['when'])}.", "success")
+        elif outcome == "not_interested" and result["lost"]:
+            flash(f"{label}. Liidi merkittiin hävityksi.", "success")
         else:
             flash(f"{label}. Puhelu kirjattiin liidille.", "success")
-    except TaskServiceError as exc:
+    except (TaskServiceError, LeadServiceError, CalendarServiceError, ProposalServiceError) as exc:
         db.session.rollback()
-        flash(exc.message, "danger")
+        flash(getattr(exc, "message", str(exc)), "danger")
     params = dict(_org_query_suffix(organization_id))
+    params.update(done)
     if request.form.get("all") == "1":
         params["all"] = "1"
     return redirect(url_for("tasks.call_list_page", **params))

@@ -181,3 +181,104 @@ def test_a_sellers_transfer_puts_the_call_on_their_own_list(app, client):
         calls = Task.query.filter_by(type="call").all()
         assert [t.assigned_to for t in calls] == [seller_id]
     assert "As Oy Soitto" in client.get("/tasks/calls").get_data(as_text=True)
+
+
+def _one_call(slug, number=1, **listing):
+    org, user = _org(slug, role="admin")
+    _profile(org)
+    _listing(number, taloyhtio=f"As Oy Lopputulos {number}", isannoitsija_puh="040 1", **listing)
+    lead_ids = _transfer(org, user)
+    calls.prepare_call_tasks(org.id, lead_ids, user_id=user.id)
+    db.session.commit()
+    return org, user, Task.query.filter_by(organization_id=org.id, type="call").one()
+
+
+def test_offer_makes_a_draft_proposal_and_moves_a_new_lead_on(app):
+    from app.leads.models import PipelineStage
+    from app.proposals.models import Proposal
+
+    with app.app_context():
+        org, user, task = _one_call("calls-offer")
+        lead = db.session.get(Lead, task.lead_id)
+        first = PipelineStage.query.filter_by(organization_id=org.id).order_by(PipelineStage.order_index).first()
+        assert lead.stage_id == first.id
+
+        result = calls.record_call_outcome(task.id, org.id, user_id=user.id, outcome="offer")
+        db.session.commit()
+        proposal = Proposal.query.filter_by(organization_id=org.id, lead_id=lead.id).one()
+        assert result["proposal"].id == proposal.id and proposal.status == "draft"
+        assert db.session.get(Lead, lead.id).stage_id != first.id  # Uusi -> Kontaktoitu
+
+
+def test_callback_moves_the_call_to_the_chosen_time(app):
+    with app.app_context():
+        org, user, task = _one_call("calls-callback")
+        when = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=2)
+
+        result = calls.record_call_outcome(task.id, org.id, user_id=user.id, outcome="callback", when=when)
+        db.session.commit()
+        assert task.status == "pending" and result["when"] == when
+        due = task.due_date if task.due_date.tzinfo else task.due_date.replace(tzinfo=timezone.utc)
+        assert due == when
+        assert calls.count_due_calls(org.id, user.id) == 0
+
+        import pytest
+        from app.tasks.services import TaskServiceError
+
+        with pytest.raises(TaskServiceError):
+            calls.record_call_outcome(
+                task.id, org.id, user_id=user.id, outcome="callback", when=datetime.now(timezone.utc) - timedelta(hours=2)
+            )
+
+
+def test_meeting_with_a_time_goes_to_the_calendar(app):
+    from app.calendar.models import CalendarEvent
+
+    with app.app_context():
+        org, user, task = _one_call("calls-meeting")
+        when = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=3)
+
+        result = calls.record_call_outcome(task.id, org.id, user_id=user.id, outcome="meeting", when=when)
+        db.session.commit()
+        event = CalendarEvent.query.filter_by(organization_id=org.id, lead_id=task.lead_id).one()
+        assert result["event"].id == event.id and task.status == "completed"
+        assert "As Oy Lopputulos" in event.title
+
+
+def test_not_interested_marks_the_lead_lost_only_with_a_reason(app, client):
+    from app.leads.models import PipelineStage
+
+    with app.app_context():
+        org, user, task = _one_call("calls-lost")
+        org_id, email, task_id, lead_id = org.id, user.email, task.id, task.lead_id
+        stage_before = db.session.get(Lead, lead_id).stage_id
+
+    _login(client, email)
+    page = client.get("/tasks/calls").get_data(as_text=True)
+    assert 'name="lost_reason"' in page and 'name="meeting_date"' in page and 'name="callback_time"' in page
+    client.post(f"/tasks/{task_id}/call-outcome", data={"outcome": "not_interested", "lost_reason": "no_budget"})
+    with app.app_context():
+        lead = db.session.get(Lead, lead_id)
+        stage = db.session.get(PipelineStage, lead.stage_id)
+        assert lead.stage_id != stage_before and stage.name.lower() in ("hävitty", "lost", "closed lost")
+        assert lead.lost_reason == "no_budget"
+
+    with app.app_context():
+        org, user, task = _one_call("calls-kept", number=2)
+        result = calls.record_call_outcome(task.id, org.id, user_id=user.id, outcome="not_interested")
+        db.session.commit()
+        assert result["lost"] is False and task.status == "completed"
+
+
+def test_offer_from_the_page_links_to_the_new_proposal(app, client):
+    from app.proposals.models import Proposal
+
+    with app.app_context():
+        org, user, task = _one_call("calls-offer-page")
+        org_id, email, task_id = org.id, user.email, task.id
+
+    _login(client, email)
+    html = client.post(f"/tasks/{task_id}/call-outcome", data={"outcome": "offer"}, follow_redirects=True).get_data(as_text=True)
+    with app.app_context():
+        proposal = Proposal.query.filter_by(organization_id=org_id).one()
+        assert f"/proposals/{proposal.id}" in html and "Avaa tarjous" in html
