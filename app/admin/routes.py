@@ -718,7 +718,15 @@ def catalogue_status():
         health=catalogue_health(),
         remonttityypit=REMONTTITYYPIT,
         office_count=PropertyManagerOffice.query.count(),
+        offices_missing=_offices_missing_summary(),
     )
+
+
+def _offices_missing_summary() -> dict:
+    from app.listings.contacts import offices_missing_phone
+
+    data = offices_missing_phone(limit=1)
+    return {"offices": data["offices"], "listings": data["listings"]}
 
 
 @admin_bp.route("/housing")
@@ -827,11 +835,86 @@ def catalogue_offices_import():
         metadata={"created": result["created"], "updated": result["updated"], "errors": len(result["errors"])},
     )
     db.session.commit()
-    flash(f"Isännöintitoimistoja: {result['created']} uutta, {result['updated']} päivitetty.", "success")
+    from app.listings.contacts import apply_office_contacts
+
+    shared = apply_office_contacts()
+    flash(
+        f"Isännöintitoimistoja: {result['created']} uutta, {result['updated']} päivitetty."
+        + (f" {shared['listings']} kohdetta sai toimiston numeron." if shared["listings"] else ""),
+        "success",
+    )
     if result["errors"]:
         shown = "; ".join(f"rivi {e['row'] + 1}: {e['error']}" for e in result["errors"][:8])
         flash(f"{len(result['errors'])} riviä ohitettiin. {shown}", "warning")
     return redirect(url_for("admin.catalogue_status"))
+
+
+@admin_bp.route("/catalogue/offices")
+@login_required
+@require_role("superadmin")
+@require_2fa
+def catalogue_offices():
+    """Offices whose listings have no phone number, biggest first: one number
+    saved here reaches every listing of the office."""
+    from app.listings.contacts import offices_missing_phone
+
+    return render_template("admin/offices.html", data=offices_missing_phone(limit=200))
+
+
+@admin_bp.route("/catalogue/offices/save", methods=["POST"])
+@login_required
+@require_role("superadmin")
+@require_2fa
+def catalogue_office_save():
+    from app.core.audit import log_audit
+    from app.listings.contacts import apply_office_contacts, upsert_office
+    from app.listings.normalize import normalize_email, normalize_phone
+
+    name = " ".join((request.form.get("name") or "").split())
+    phone = normalize_phone(request.form.get("puhelin"))
+    raw_email = (request.form.get("email") or "").strip()
+    email = normalize_email(raw_email)
+    digits = sum(ch.isdigit() for ch in phone or "")
+    if not name or not 5 <= digits <= 15:
+        flash("Anna toimiston puhelinnumero.", "danger")
+        return redirect(url_for("admin.catalogue_offices"))
+    if raw_email and not email:
+        flash("Sähköpostiosoite ei ole kelvollinen.", "danger")
+        return redirect(url_for("admin.catalogue_offices"))
+    office = upsert_office({"name": name, "puhelin": phone, "email": email}, source="hallinta")
+    db.session.commit()
+    result = apply_office_contacts()
+    log_audit(
+        action="catalogue_office_phone",
+        user_id=current_user.id,
+        organization_id=None,
+        target_type="property_manager_office",
+        target_id=office.id if office else None,
+        metadata={"listings": result["listings"], "leads": result["leads"]},
+    )
+    db.session.commit()
+    flash(
+        f"{name}: numero tallennettu. {result['listings']} kohdetta sai numeron"
+        + (f", {result['leads']} liidiä päivitettiin." if result["leads"] else "."),
+        "success",
+    )
+    return redirect(url_for("admin.catalogue_offices"))
+
+
+@admin_bp.route("/catalogue/offices/missing.csv")
+@login_required
+@require_role("superadmin")
+@require_2fa
+def catalogue_offices_missing_csv():
+    from flask import Response
+
+    from app.listings.contacts import missing_offices_csv
+
+    return Response(
+        "\ufeff" + missing_offices_csv(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=flowleads-toimistot-ilman-numeroa.csv"},
+    )
 
 
 @admin_bp.route("/catalogue/offices/import-template.csv")

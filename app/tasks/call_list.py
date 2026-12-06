@@ -160,6 +160,9 @@ def call_row(task: Task, now: datetime | None = None) -> dict:
         "lead": lead,
         "contact": ", ".join(p for p in (person, manager) if p) or (lead.title if lead else "") or "",
         "phone": (lead.phone or "").strip() if lead else "",
+        # the office's shared number, not the manager's own: said on the row
+        "office_phone": bool(lead and (lead.phone or "").strip())
+        and (meta.get("yhteystieto_lahde") == "toimisto" or (meta.get("isannointitoimisto_puh") or "").strip() == (lead.phone or "").strip()),
         "renovation": (meta.get("remonttityyppi") or "").strip(),
         "timing": str(meta.get("remontin_ajankohta") or "").strip(),
         "city": (meta.get("kaupunki") or "").strip(),

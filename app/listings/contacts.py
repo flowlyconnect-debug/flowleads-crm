@@ -6,6 +6,11 @@ company. Shared catalogue data, like the listings themselves.
   filled from listing import rows (isannointitoimisto_* columns), from an office
   list (`import_offices`, CSV on /admin/catalogue or the n8n API) and never
   overwritten with empty values.
+* An office's switchboard and e-mail are given to its listings that have no
+  contact of their own (`apply_office_contacts`, `Listing.contact_source ==
+  OFFICE_SOURCE`). A manager's direct number on one listing is never spread to
+  other listings: only a number several managers of the office share is taken
+  as the office's own (`learn_office_phones`).
 * The board chair and the maintenance company are listing columns; a housing
   company with several listings shows the first value found
   (`company_contacts`).
@@ -22,6 +27,7 @@ from app.extensions import db
 from app.listings.housing import fold, normalize_ytunnus
 
 MAX_OFFICE_ROWS = 5000
+OFFICE_SOURCE = "toimisto"  # Listing.contact_source: the number is the office's, not the manager's own
 _LEGAL_SUFFIXES = (" oy", " oyj", " ab", " ky", " tmi", " ay", " ltd")
 
 # office CSV: canonical column -> accepted header spellings (folded, _ separated)
@@ -230,3 +236,166 @@ def company_contacts(listings) -> dict:
         "chair": first("hallitus_pj", "hallitus_pj_puh", "hallitus_pj_email"),
         "maintenance": first("huoltoyhtio", "huoltoyhtio_puh", "huoltoyhtio_email"),
     }
+
+
+# ---------------------------------------------------------------------------
+# One office, many housing companies: the office's number for all its listings
+# ---------------------------------------------------------------------------
+
+
+def _blank(column):
+    from sqlalchemy import func, or_
+
+    return or_(column.is_(None), func.trim(column) == "")
+
+
+def learn_office_phones() -> int:
+    """A number that at least two different managers of an office use on their
+    listings is the office's switchboard: store it on the office record when
+    the office has no number yet. A number only one person uses is taken to be
+    that person's own and is left alone. Returns the offices that got a number."""
+    from app.listings.models import Listing, PropertyManagerOffice
+    from app.listings.normalize import normalize_phone
+
+    rows = (
+        db.session.query(Listing.isannoitsija, Listing.isannoitsija_puh, Listing.isannoitsija_henkilo)
+        .filter(Listing.is_active.is_(True), ~_blank(Listing.isannoitsija), ~_blank(Listing.isannoitsija_puh))
+        .filter(db.or_(Listing.contact_source.is_(None), Listing.contact_source != OFFICE_SOURCE))
+        .all()
+    )
+    seen: dict[str, dict] = {}
+    for name, phone, person in rows:
+        key, number, who = office_key(name), normalize_phone(phone), fold(person)
+        if not key or not number or not who:
+            continue
+        entry = seen.setdefault(key, {"name": name.strip(), "phones": {}})
+        entry["phones"].setdefault(number, set()).add(who)
+    learned = 0
+    for key, entry in seen.items():
+        shared = sorted(((len(people), number) for number, people in entry["phones"].items() if len(people) >= 2), reverse=True)
+        if not shared:
+            continue
+        office = PropertyManagerOffice.query.filter_by(name_key=key).first()
+        if office is not None and (office.puhelin or "").strip():
+            continue
+        upsert_office({"name": entry["name"], "puhelin": shared[0][1]}, source="kohteet")
+        learned += 1
+    if learned:
+        db.session.commit()
+    return learned
+
+
+def apply_office_contacts(*, limit: int = 5000) -> dict:
+    """Listings without a phone number (or e-mail) get their office's. Leads
+    already made from those listings are updated too. Safe to run repeatedly."""
+    from app.listings.models import Listing, ListingMatch, PropertyManagerOffice
+    from app.listings.normalize import normalize_email, normalize_phone
+
+    result = {"listings": 0, "leads": 0}
+    offices = {
+        office.name_key: office
+        for office in PropertyManagerOffice.query.filter(
+            db.or_(~_blank(PropertyManagerOffice.puhelin), ~_blank(PropertyManagerOffice.email))
+        ).all()
+    }
+    if not offices:
+        return result
+    missing = db.and_(Listing.is_active.is_(True), ~_blank(Listing.isannoitsija), _blank(Listing.isannoitsija_puh))
+    names = [name for (name,) in db.session.query(Listing.isannoitsija).filter(missing).distinct().all() if office_key(name) in offices]
+    changed = []
+    for start in range(0, len(names), 300):
+        if len(changed) >= limit:
+            break
+        for listing in Listing.query.filter(missing, Listing.isannoitsija.in_(names[start : start + 300])).limit(limit - len(changed)).all():
+            office = offices[office_key(listing.isannoitsija)]
+            phone = normalize_phone(office.puhelin)
+            email = normalize_email(office.email)
+            had_contact = listing.has_contact
+            if phone:
+                listing.isannoitsija_puh = phone[:50]
+            if email and not (listing.isannoitsija_email or "").strip():
+                listing.isannoitsija_email = email
+            if not phone and (not email or had_contact):
+                continue
+            if not had_contact or not listing.contact_source:
+                listing.contact_source = OFFICE_SOURCE
+            changed.append(listing)
+    if not changed:
+        return result
+    db.session.commit()
+    result["listings"] = len(changed)
+    ids = [listing.id for listing in changed]
+    with_leads = set()
+    for start in range(0, len(ids), 500):
+        with_leads.update(
+            listing_id
+            for (listing_id,) in db.session.query(ListingMatch.listing_id)
+            .filter(ListingMatch.listing_id.in_(ids[start : start + 500]), ListingMatch.lead_id.isnot(None))
+            .distinct()
+        )
+    if with_leads:
+        from app.listings.services import update_leads_from_listing
+
+        for listing in changed:
+            if listing.id in with_leads:
+                result["leads"] += update_leads_from_listing(listing)
+    return result
+
+
+def offices_missing_phone(*, limit: int = 200) -> dict:
+    """Offices whose listings have no phone number, the ones with most listings
+    first: filling one number here gives it to every listing of the office."""
+    from sqlalchemy import func
+
+    from app.listings.models import Listing, ListingMatch, PropertyManagerOffice
+
+    missing = db.and_(Listing.is_active.is_(True), ~_blank(Listing.isannoitsija), _blank(Listing.isannoitsija_puh))
+    targets = (
+        db.session.query(func.count(ListingMatch.id))
+        .filter(ListingMatch.listing_id == Listing.id, ListingMatch.status == "pending")
+        .correlate(Listing)
+        .scalar_subquery()
+    )
+    groups: dict[str, dict] = {}
+    for name, listings, waiting in db.session.query(Listing.isannoitsija, func.count(Listing.id), func.sum(targets)).filter(missing).group_by(Listing.isannoitsija):
+        key = office_key(name)
+        if not key:
+            continue
+        group = groups.setdefault(key, {"key": key, "name": name.strip(), "listings": 0, "targets": 0, "best": 0})
+        group["listings"] += listings
+        group["targets"] += int(waiting or 0)
+        if listings > group["best"]:  # the most common spelling names the office
+            group["best"], group["name"] = listings, name.strip()
+    rows = sorted(groups.values(), key=lambda g: (-g["listings"], g["name"].lower()))
+    known = {office.name_key: office for office in PropertyManagerOffice.query.filter(PropertyManagerOffice.name_key.in_([g["key"] for g in rows[:limit]])).all()} if rows else {}
+    for row in rows[:limit]:
+        row["office"] = known.get(row["key"])
+    return {
+        "rows": rows[:limit],
+        "offices": len(rows),
+        "listings": sum(g["listings"] for g in rows),
+        "shown_listings": sum(g["listings"] for g in rows[:limit]),
+    }
+
+
+def missing_offices_csv(*, limit: int = 2000) -> str:
+    """The same list as an office import file: fill in the numbers, import it back."""
+    out = io.StringIO()
+    writer = csv.writer(out, delimiter=";", lineterminator="\r\n")
+    writer.writerow([*OFFICE_TEMPLATE_COLUMNS, "kohteita_ilman_numeroa"])
+    for row in offices_missing_phone(limit=limit)["rows"]:
+        office = row["office"]
+        writer.writerow(
+            [
+                row["name"],
+                (office.ytunnus if office else "") or "",
+                (office.osoite if office else "") or "",
+                (office.postinumero if office else "") or "",
+                (office.kaupunki if office else "") or "",
+                "",
+                (office.email if office else "") or "",
+                (office.website if office else "") or "",
+                row["listings"],
+            ]
+        )
+    return out.getvalue()
