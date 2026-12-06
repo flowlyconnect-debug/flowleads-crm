@@ -22,6 +22,13 @@
     {% endif %}
   </header>
 
+  {% if created_proposal %}
+  <p class="calls-notice" role="status">
+    Tarjousluonnos {{ created_proposal.reference_number }} on valmiina: {{ created_proposal.lead_company_snapshot or created_proposal.lead_name_snapshot }}.
+    <a href="{{ url_for('proposals.edit_proposal', proposal_id=created_proposal.id, **org_query) }}">Avaa tarjous</a>
+  </p>
+  {% endif %}
+
   {% if not rows %}
   <div class="calls-empty">
     {{ empty_state(none, "Soittolista on tyhjä", "Valitse Kohteet-sivulla Lisää soittolistalle, kun siirrät kohteita liideiksi. Puhelut näkyvät täällä järjestyksessä.", "Avaa Kohteet", url_for('targets.index', **org_query)) }}
@@ -59,10 +66,47 @@
         {% if show_all %}<input type="hidden" name="all" value="1">{% endif %}
         <label class="sr-only" for="call-note-{{ task.id }}">Muistiinpano puhelusta</label>
         <input type="text" name="note" id="call-note-{{ task.id }}" class="form-input call-card__note" maxlength="1000" placeholder="Muistiinpano (vapaaehtoinen)">
+        {# One click for the two results that need nothing more; the other three open
+           the one thing they need (a time or a reason) before they are recorded. #}
         <div class="call-card__outcomes" role="group" aria-label="Puhelun tulos">
-          {% for key, label in outcomes.items() %}
-          <button type="submit" name="outcome" value="{{ key }}" class="btn btn-sm {{ 'btn-primary' if key in ('offer', 'meeting') else 'btn-secondary' }}">{{ label }}</button>
-          {% endfor %}
+          <button type="submit" name="outcome" value="offer" class="btn btn-sm btn-primary">{{ outcomes.offer }}</button>
+          <button type="submit" name="outcome" value="no_answer" class="btn btn-sm btn-secondary">{{ outcomes.no_answer }}</button>
+          <details class="call-more" name="call-more-{{ task.id }}">
+            <summary class="btn btn-sm btn-primary">{{ outcomes.meeting }}</summary>
+            <div class="call-more__body">
+              <label class="call-more__field"><span>Päivä</span>
+                <input type="date" name="meeting_date" class="form-input" min="{{ today }}"></label>
+              <label class="call-more__field"><span>Klo</span>
+                <input type="time" name="meeting_time" class="form-input" step="900"></label>
+              <button type="submit" name="outcome" value="meeting" class="btn btn-sm btn-primary">Kirjaa tapaaminen</button>
+              <p class="call-more__hint">Päivällä tapaaminen tulee kalenteriisi. Kutsua ei lähetetä.</p>
+            </div>
+          </details>
+          <details class="call-more" name="call-more-{{ task.id }}">
+            <summary class="btn btn-sm btn-secondary">{{ outcomes.callback }}</summary>
+            <div class="call-more__body">
+              <label class="call-more__field"><span>Päivä</span>
+                <input type="date" name="callback_date" class="form-input" min="{{ today }}"></label>
+              <label class="call-more__field"><span>Klo</span>
+                <input type="time" name="callback_time" class="form-input" step="900"></label>
+              <button type="submit" name="outcome" value="callback" class="btn btn-sm btn-primary">Siirrä puhelu</button>
+              <p class="call-more__hint">Ilman päivää puhelu siirtyy huomisaamuun.</p>
+            </div>
+          </details>
+          <details class="call-more" name="call-more-{{ task.id }}">
+            <summary class="btn btn-sm btn-secondary">{{ outcomes.not_interested }}</summary>
+            <div class="call-more__body">
+              <label class="call-more__field call-more__field--wide"><span>Syy</span>
+                <select name="lost_reason" class="form-input">
+                  <option value="">Älä merkitse hävityksi</option>
+                  {% for key, label in lost_reasons.items() %}{% if key != 'no_response' %}
+                  <option value="{{ key }}"{% if key == 'not_timely' %} selected{% endif %}>{{ label }}</option>
+                  {% endif %}{% endfor %}
+                </select></label>
+              <button type="submit" name="outcome" value="not_interested" class="btn btn-sm btn-primary">Kirjaa</button>
+              <p class="call-more__hint">Syyn kanssa liidi siirtyy Hävitty-vaiheeseen.</p>
+            </div>
+          </details>
         </div>
       </form>
     </li>
