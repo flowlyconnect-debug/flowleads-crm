@@ -10,7 +10,9 @@ company. Shared catalogue data, like the listings themselves.
   contact of their own (`apply_office_contacts`, `Listing.contact_source ==
   OFFICE_SOURCE`). A manager's direct number on one listing is never spread to
   other listings: only a number several managers of the office share is taken
-  as the office's own (`learn_office_phones`).
+  as the office's own (`learn_office_phones`). A chain with a different number
+  in every city has `PropertyManagerBranch` rows: a listing gets the number of
+  the unit in its own city first, the office's own number otherwise.
 * The board chair and the maintenance company are listing columns; a housing
   company with several listings shows the first value found
   (`company_contacts`).
@@ -40,9 +42,11 @@ _OFFICE_ALIASES: dict[str, tuple[str, ...]] = {
     "puhelin": ("puhelin", "vaihde", "puh", "phone"),
     "email": ("sahkoposti", "email", "s_posti"),
     "website": ("www", "verkkosivu", "verkkosivut", "website", "kotisivu"),
+    # the row's phone and e-mail are a unit's: they apply to listings in this city only
+    "kohteiden_kaupunki": ("kohteiden_kaupunki", "kohteen_kaupunki", "toimipiste", "toimipisteen_kaupunki", "branch_city"),
 }
 _OFFICE_HEADERS = {alias: column for column, aliases in _OFFICE_ALIASES.items() for alias in aliases}
-OFFICE_TEMPLATE_COLUMNS = ("isannointitoimisto", "y_tunnus", "osoite", "postinumero", "kaupunki", "puhelin", "sahkoposti", "www")
+OFFICE_TEMPLATE_COLUMNS = ("isannointitoimisto", "y_tunnus", "osoite", "postinumero", "kaupunki", "puhelin", "sahkoposti", "www", "kohteiden_kaupunki")
 
 # listing import columns that describe the office of the row's manager
 LISTING_OFFICE_FIELDS = {
@@ -72,6 +76,10 @@ def office_key(name) -> str:
             text = text[: -len(suffix)].strip()
             break
     return text[:255]
+
+
+def city_key(name) -> str:
+    return fold(name)[:100]
 
 
 def _clean(value, field: str) -> str | None:
@@ -107,6 +115,12 @@ def upsert_office(data: dict, *, source: str | None = None, now: datetime | None
         office = PropertyManagerOffice(name_key=key, name=name, created_at=now, updated_at=now, source=source)
         db.session.add(office)
     changed = False
+    branch_city = " ".join(str(data.get("kohteiden_kaupunki") or "").split())
+    if city_key(branch_city):
+        # a unit's number: stored for that city, the office's own number stays as it is
+        db.session.flush()
+        upsert_branch(office, branch_city, {"puhelin": data.get("puhelin"), "email": data.get("email")}, source=source, now=now)
+        data = {key: value for key, value in data.items() if key not in ("puhelin", "email")}
     for field in ("ytunnus", "osoite", "postinumero", "kaupunki", "puhelin", "email", "website"):
         value = _clean(data.get(field), field)
         if value and getattr(office, field) != value:
@@ -117,6 +131,28 @@ def upsert_office(data: dict, *, source: str | None = None, now: datetime | None
         if source:
             office.source = source
     return office
+
+
+def upsert_branch(office, city: str, data: dict, *, source: str | None = None, now: datetime | None = None):
+    """The office's number (and e-mail) for listings in one city."""
+    from app.listings.models import PropertyManagerBranch
+
+    key = city_key(city)
+    if office is None or not key:
+        return None
+    now = now or datetime.now(timezone.utc)
+    branch = PropertyManagerBranch.query.filter_by(office_id=office.id, city_key=key).first()
+    if branch is None:
+        branch = PropertyManagerBranch(office_id=office.id, city_key=key, city=" ".join(city.split())[:100], created_at=now, updated_at=now, source=source)
+        db.session.add(branch)
+    for field, column in (("puhelin", "puhelin"), ("email", "email")):
+        value = _clean(data.get(field), field)
+        if value and getattr(branch, column) != value:
+            setattr(branch, column, value)
+            branch.updated_at = now
+            if source:
+                branch.source = source
+    return branch
 
 
 def offices_for(names) -> dict:
@@ -194,7 +230,7 @@ def office_template() -> str:
     writer = csv.writer(out, delimiter=";", lineterminator="\r\n")
     writer.writerow(OFFICE_TEMPLATE_COLUMNS)
     writer.writerow(
-        ["Isännöinti Esimerkki Oy", "1234567-8", "Esimerkkikatu 1", "00100", "Helsinki", "09 123 4567", "info@esimerkki.fi", "www.esimerkki.fi"]
+["Isännöinti Esimerkki Oy", "1234567-8", "Esimerkkikatu 1", "00100", "Helsinki", "09 123 4567", "info@esimerkki.fi", "www.esimerkki.fi", ""]
     )
     return out.getvalue()
 
@@ -288,15 +324,21 @@ def learn_office_phones() -> int:
 def apply_office_contacts(*, limit: int = 5000) -> dict:
     """Listings without a phone number (or e-mail) get their office's. Leads
     already made from those listings are updated too. Safe to run repeatedly."""
-    from app.listings.models import Listing, ListingMatch, PropertyManagerOffice
+    from app.listings.models import Listing, ListingMatch, PropertyManagerBranch, PropertyManagerOffice
     from app.listings.normalize import normalize_email, normalize_phone
 
     result = {"listings": 0, "leads": 0}
+    branches: dict[tuple[int, str], PropertyManagerBranch] = {
+        (branch.office_id, branch.city_key): branch
+        for branch in PropertyManagerBranch.query.filter(
+            db.or_(~_blank(PropertyManagerBranch.puhelin), ~_blank(PropertyManagerBranch.email))
+        ).all()
+    }
+    with_branches = {office_id for office_id, _ in branches}
     offices = {
         office.name_key: office
-        for office in PropertyManagerOffice.query.filter(
-            db.or_(~_blank(PropertyManagerOffice.puhelin), ~_blank(PropertyManagerOffice.email))
-        ).all()
+        for office in PropertyManagerOffice.query.all()
+        if (office.puhelin or "").strip() or (office.email or "").strip() or office.id in with_branches
     }
     if not offices:
         return result
@@ -308,8 +350,10 @@ def apply_office_contacts(*, limit: int = 5000) -> dict:
             break
         for listing in Listing.query.filter(missing, Listing.isannoitsija.in_(names[start : start + 300])).limit(limit - len(changed)).all():
             office = offices[office_key(listing.isannoitsija)]
-            phone = normalize_phone(office.puhelin)
-            email = normalize_email(office.email)
+            branch = branches.get((office.id, city_key(listing.kaupunki)))
+            # the unit in the listing's own city first, the office's own number otherwise
+            phone = normalize_phone((branch.puhelin if branch else None) or office.puhelin)
+            email = normalize_email((branch.email if branch else None) or office.email)
             had_contact = listing.has_contact
             if phone:
                 listing.isannoitsija_puh = phone[:50]
@@ -357,15 +401,23 @@ def offices_missing_phone(*, limit: int = 200) -> dict:
         .scalar_subquery()
     )
     groups: dict[str, dict] = {}
-    for name, listings, waiting in db.session.query(Listing.isannoitsija, func.count(Listing.id), func.sum(targets)).filter(missing).group_by(Listing.isannoitsija):
+    spellings: dict[str, dict[str, int]] = {}
+    query = db.session.query(Listing.isannoitsija, Listing.kaupunki, func.count(Listing.id), func.sum(targets)).filter(missing)
+    for name, city, listings, waiting in query.group_by(Listing.isannoitsija, Listing.kaupunki):
         key = office_key(name)
         if not key:
             continue
-        group = groups.setdefault(key, {"key": key, "name": name.strip(), "listings": 0, "targets": 0, "best": 0})
+        group = groups.setdefault(key, {"key": key, "name": name.strip(), "listings": 0, "targets": 0, "cities": {}})
         group["listings"] += listings
         group["targets"] += int(waiting or 0)
-        if listings > group["best"]:  # the most common spelling names the office
-            group["best"], group["name"] = listings, name.strip()
+        town = " ".join((city or "").split())
+        if town:
+            group["cities"][town] = group["cities"].get(town, 0) + listings
+        spellings.setdefault(key, {})
+        spellings[key][name.strip()] = spellings[key].get(name.strip(), 0) + listings
+    for key, group in groups.items():
+        group["name"] = max(spellings[key].items(), key=lambda item: (item[1], item[0]))[0]  # the most common spelling
+        group["cities"] = sorted(group["cities"].items(), key=lambda item: (-item[1], item[0]))
     rows = sorted(groups.values(), key=lambda g: (-g["listings"], g["name"].lower()))
     known = {office.name_key: office for office in PropertyManagerOffice.query.filter(PropertyManagerOffice.name_key.in_([g["key"] for g in rows[:limit]])).all()} if rows else {}
     for row in rows[:limit]:
@@ -382,7 +434,7 @@ def missing_offices_csv(*, limit: int = 2000) -> str:
     """The same list as an office import file: fill in the numbers, import it back."""
     out = io.StringIO()
     writer = csv.writer(out, delimiter=";", lineterminator="\r\n")
-    writer.writerow([*OFFICE_TEMPLATE_COLUMNS, "kohteita_ilman_numeroa"])
+    writer.writerow([*OFFICE_TEMPLATE_COLUMNS, "kohteita_ilman_numeroa", "kohteiden_kaupungit"])
     for row in offices_missing_phone(limit=limit)["rows"]:
         office = row["office"]
         writer.writerow(
@@ -395,7 +447,9 @@ def missing_offices_csv(*, limit: int = 2000) -> str:
                 "",
                 (office.email if office else "") or "",
                 (office.website if office else "") or "",
+                "",
                 row["listings"],
+                ", ".join(f"{city} {count}" for city, count in row["cities"][:8]),
             ]
         )
     return out.getvalue()

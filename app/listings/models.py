@@ -320,6 +320,27 @@ class PropertyManagerOffice(db.Model):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)
 
 
+class PropertyManagerBranch(db.Model):
+    """A chain's unit in one city: the number that answers for the office's
+    housing companies there. Listings in other cities use the office's own
+    number, when it has one (app/listings/contacts.py)."""
+
+    __tablename__ = "property_manager_branches"
+    __table_args__ = (UniqueConstraint("office_id", "city_key", name="uq_property_manager_branch_office_city"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    office_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("property_manager_offices.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    city_key: Mapped[str] = mapped_column(String(100), nullable=False)  # contacts.city_key(city)
+    city: Mapped[str] = mapped_column(String(100), nullable=False)
+    puhelin: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    source: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)
+
+
 class HousingCompany(db.Model):
     """One taloyhtiö, whatever the source: every catalogue listing and every
     public-register row is resolved to one of these

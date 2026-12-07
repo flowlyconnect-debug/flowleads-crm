@@ -26,7 +26,9 @@
         </p>
         <p class="text-muted text-sm">
           Yksittäisen isännöitsijän suoraa numeroa ei jaeta muille kohteille. Vain toimiston yhteinen numero jaetaan,
-          ja liidillä se näkyy toimiston numerona. Kohteet, joilla ei ole isännöitsijän nimeä, eivät ole tällä listalla.
+          ja liidillä se näkyy toimiston numerona. Jos ketjulla on eri numero eri kaupungeissa, valitse kaupunki: numero
+          menee silloin vain sen kaupungin kohteille. CSV:ssä sama tehdään sarakkeella <code>kohteiden_kaupunki</code>.
+          Kohteet, joilla ei ole isännöitsijän nimeä, eivät ole tällä listalla.
         </p>
 
         {% if data.rows %}
@@ -43,6 +45,12 @@
               <form method="post" action="{{ url_for('admin.catalogue_office_save') }}" class="customer-row__value customer-line office-line">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="name" value="{{ row.name }}">
+                {% if row.cities|length > 1 %}
+                <select name="kaupunki" class="form-input form-input--compact" aria-label="Kaupunki, jonka kohteille numero annetaan: {{ row.name }}">
+                  <option value="">Kaikki kaupungit ({{ row.listings }})</option>
+                  {% for city, count in row.cities %}<option value="{{ city }}">{{ city }} ({{ count }})</option>{% endfor %}
+                </select>
+                {% endif %}
                 <input type="tel" name="puhelin" class="form-input form-input--compact" placeholder="Vaihde" aria-label="Toimiston puhelinnumero: {{ row.name }}" required>
                 <input type="email" name="email" class="form-input form-input--compact" placeholder="Sähköposti (vapaaehtoinen)" aria-label="Toimiston sähköposti: {{ row.name }}"
                        value="{{ (row.office.email if row.office else '') or '' }}">

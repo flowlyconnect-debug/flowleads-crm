@@ -536,6 +536,9 @@ audit-lokissa), vaikka ajastimen loki sanoo "executed successfully". Ks. Seuraav
   (`contact_source = "toimisto"`); yhden henkilön omaa numeroa ei jaeta. Pääkäyttäjän sivu
   `/admin/catalogue/offices` listaa toimistot ilman numeroa suurimmasta alkaen (tallennus riveittäin tai CSV).
   Tuotannossa 6.12.: numerollisia kohteita 278 → 447 (5 319:stä), soitettavia odottavia osumia 507 → 1 279.
+- **Toimipisteen numero kaupungin mukaan** (7.12., taulu `property_manager_branches`): ketjulle (Oiva, Kodin
+  Isännöinti, REIM ...) voi tallentaa eri numeron eri kaupunkeihin; kohde saa ensin oman kaupunkinsa yksikön
+  numeron, muuten toimiston yleisen. Hallintasivulla kaupunkivalinta, CSV:ssä sarake `kohteiden_kaupunki`.
 - **Enricher ei toimi n8n Cloudista (todettu käsiajolla 7.12., ajo 95539):** Finder.fi palauttaa AWS WAF
   -haastesivun ja Asiakastiedon haku piirtyy vasta selaimessa, joten työnkulku pysähtyy ensimmäiseen kohteeseen
   omaan tarkistukseensa. Suojauksia ei kierretä. Enricherin kytkeminen päälle ei siis auta; jokainen ajo vain
