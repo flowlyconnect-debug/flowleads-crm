@@ -816,16 +816,18 @@ def catalogue_offices_import():
     from app.core.audit import log_audit
     from app.listings.contacts import OfficeImportError, import_offices, parse_office_csv
 
+    # the form on the "Isännöitsijöiden numerot" page comes back to that page
+    back = url_for("admin.catalogue_offices" if request.form.get("next") == "offices" else "admin.catalogue_status")
     upload = request.files.get("file")
     if upload is None or not upload.filename:
         flash("Valitse CSV-tiedosto.", "danger")
-        return redirect(url_for("admin.catalogue_status"))
+        return redirect(back)
     try:
         result = import_offices(parse_office_csv(upload.read(5 * 1024 * 1024 + 1)[: 5 * 1024 * 1024]))
     except OfficeImportError as exc:
         db.session.rollback()
         flash(exc.message, "danger")
-        return redirect(url_for("admin.catalogue_status"))
+        return redirect(back)
     log_audit(
         action="catalogue_offices_import",
         user_id=current_user.id,
@@ -846,7 +848,7 @@ def catalogue_offices_import():
     if result["errors"]:
         shown = "; ".join(f"rivi {e['row'] + 1}: {e['error']}" for e in result["errors"][:8])
         flash(f"{len(result['errors'])} riviä ohitettiin. {shown}", "warning")
-    return redirect(url_for("admin.catalogue_status"))
+    return redirect(back)
 
 
 @admin_bp.route("/catalogue/offices")
