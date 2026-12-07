@@ -881,7 +881,8 @@ def catalogue_office_save():
     if raw_email and not email:
         flash("Sähköpostiosoite ei ole kelvollinen.", "danger")
         return redirect(url_for("admin.catalogue_offices"))
-    office = upsert_office({"name": name, "puhelin": phone, "email": email}, source="hallinta")
+    city = " ".join((request.form.get("kaupunki") or "").split())[:100]
+    office = upsert_office({"name": name, "puhelin": phone, "email": email, "kohteiden_kaupunki": city}, source="hallinta")
     db.session.commit()
     result = apply_office_contacts()
     log_audit(
@@ -894,7 +895,7 @@ def catalogue_office_save():
     )
     db.session.commit()
     flash(
-        f"{name}: numero tallennettu. {result['listings']} kohdetta sai numeron"
+        f"{name}{' (' + city + ')' if city else ''}: numero tallennettu. {result['listings']} kohdetta sai numeron"
         + (f", {result['leads']} liidiä päivitettiin." if result["leads"] else "."),
         "success",
     )

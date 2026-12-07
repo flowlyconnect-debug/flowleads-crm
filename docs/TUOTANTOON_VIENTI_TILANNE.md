@@ -527,6 +527,27 @@ audit-lokissa), vaikka ajastimen loki sanoo "executed successfully". Ks. Seuraav
 - Asiakkaan profiiliin valitaan Huoneistoremontit + Yleisten tilojen remontti + Muu remontti
   (`/admin/customers` → Muokkaa tai asiakkaan Asetukset → Urakat). Testit: `tests/test_common_area_types.py`.
 
+## Tehty 6.–7.12.2026: yhteystietojen kattavuus
+
+- **Soittolistan lopputulokset** (PR 58): tarjouspyyntö luo tarjousluonnoksen, tapaaminen menee kalenteriin,
+  "Ei kiinnostunut" syyn kanssa siirtää liidin Hävitty-vaiheeseen, uusi "Soita uudelleen" päivällä ja kellonajalla.
+- **Toimiston numero kaikille toimiston kohteille** (PR 59, `app/listings/contacts.py`): vähintään kahden saman
+  toimiston isännöitsijän yhteinen numero tulkitaan vaihteeksi ja annetaan toimiston numerottomille kohteille
+  (`contact_source = "toimisto"`); yhden henkilön omaa numeroa ei jaeta. Pääkäyttäjän sivu
+  `/admin/catalogue/offices` listaa toimistot ilman numeroa suurimmasta alkaen (tallennus riveittäin tai CSV).
+  Tuotannossa 6.12.: numerollisia kohteita 278 → 447 (5 319:stä), soitettavia odottavia osumia 507 → 1 279.
+- **Toimipisteen numero kaupungin mukaan** (7.12., taulu `property_manager_branches`): ketjulle (Oiva, Kodin
+  Isännöinti, REIM ...) voi tallentaa eri numeron eri kaupunkeihin; kohde saa ensin oman kaupunkinsa yksikön
+  numeron, muuten toimiston yleisen. Hallintasivulla kaupunkivalinta, CSV:ssä sarake `kohteiden_kaupunki`.
+- **Enricher ei toimi n8n Cloudista (todettu käsiajolla 7.12., ajo 95539):** Finder.fi palauttaa AWS WAF
+  -haastesivun ja Asiakastiedon haku piirtyy vasta selaimessa, joten työnkulku pysähtyy ensimmäiseen kohteeseen
+  omaan tarkistukseensa. Suojauksia ei kierretä. Enricherin kytkeminen päälle ei siis auta; jokainen ajo vain
+  kuluttaa 10 kohteen yrityskerran (`LISTING_MAX_ATTEMPTS = 3`). Pidä se pois päältä, kunnes lähteet on vaihdettu.
+- **Varsinainen pullonkaula on tuontidata:** 3 140 aktiivisella kohteella on vain osoite ja hakutuloksen
+  tiivistelmä, ei taloyhtiön eikä isännöitsijän nimeä. Niille ei löydy yhteystietoa millään haulla; nimet pitää
+  saada mukaan jo tuontiriveille. Noin 1 010 kohteella on isännöitsijän nimi ilman numeroa (toimistolista auttaa),
+  noin 720:llä vain taloyhtiön nimi.
+
 ## Seuraavaksi
 
 Käyttäjän tehtävät (vaativat tilejä ja avaimia):

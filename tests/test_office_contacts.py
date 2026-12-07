@@ -86,3 +86,47 @@ def test_the_enricher_replaces_an_office_number_with_the_managers_own(app):
         svc.save_contacts(listing.id, {"status": "done", "phone": "040 333 3333", "source": "finder"})
         listing = Listing.query.one()
         assert listing.isannoitsija_puh == "040 333 3333" and listing.contact_source == "finder"
+
+
+def test_a_chain_gets_the_number_of_the_unit_in_the_listings_city(app, client):
+    from app.listings.models import PropertyManagerBranch
+    from app.users.services import create_user
+    from tests.test_targets import PASSWORD
+
+    with app.app_context():
+        root = create_user("root-branches@test.com", PASSWORD, role="superadmin")
+        root.totp_enabled = True
+        _listing(1, taloyhtio="As Oy Rauma", isannoitsija="Oiva Isännöinti Oy", kaupunki="Rauma")
+        _listing(2, taloyhtio="As Oy Helsinki", isannoitsija="Oiva Isännöinti", kaupunki="Helsinki")
+        _listing(3, taloyhtio="As Oy Pori", isannoitsija="Oiva Isännöinti Oy", kaupunki="Pori")
+        db.session.commit()
+        email = root.email
+        cities = contacts.offices_missing_phone()["rows"][0]["cities"]
+        assert sorted(cities) == [("Helsinki", 1), ("Pori", 1), ("Rauma", 1)]
+
+    _login(client, email)
+    page = client.get("/admin/catalogue/offices").get_data(as_text=True)
+    assert 'name="kaupunki"' in page and "Rauma (1)" in page
+    done = client.post(
+        "/admin/catalogue/offices/save",
+        data={"name": "Oiva Isännöinti Oy", "puhelin": "010 755 6250", "kaupunki": "Rauma"},
+        follow_redirects=True,
+    ).get_data(as_text=True)
+    assert "Oiva Isännöinti Oy (Rauma): numero tallennettu. 1 kohdetta sai numeron" in done
+    with app.app_context():
+        phones = _phones()
+        assert phones["As Oy Rauma"] == "010 755 6250"
+        assert not phones["As Oy Helsinki"] and not phones["As Oy Pori"]  # other cities are left alone
+        assert not PropertyManagerOffice.query.one().puhelin and PropertyManagerBranch.query.one().city == "Rauma"
+
+        # the same from a CSV: one row per city, and a row without a city for the rest
+        csv_bytes = (
+            "isannointitoimisto;puhelin;kohteiden_kaupunki\r\n"
+            "Oiva Isännöinti Oy;010 755 6043;Helsinki\r\n"
+            "Oiva Isännöinti Oy;010 755 6000;\r\n"
+        ).encode("utf-8")
+        contacts.import_offices(contacts.parse_office_csv(csv_bytes))
+        assert contacts.apply_office_contacts()["listings"] == 2
+        phones = _phones()
+        assert phones["As Oy Helsinki"] == "010 755 6043" and phones["As Oy Pori"] == "010 755 6000"
+        assert phones["As Oy Rauma"] == "010 755 6250"
