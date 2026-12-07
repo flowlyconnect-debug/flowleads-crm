@@ -145,6 +145,14 @@ Full design: `docs/ARKKITEHTUURI_KOHDEKATALOGI.md`. In short:
   only for organizations with the `registry_targets` module (off for everyone). Every place that shows a renovation must
   keep the estimate visible. Details in the architecture doc ("Julkiset rekisterit"). Tests: `tests/test_registry.py`,
   `tests/test_registry_estimates.py`.
+- `scripts/ryhti_permits_to_csv.py` (stdlib only, network) builds such a CSV from open data: recent building
+  permits from SYKE Ryhti + PRH housing-company lookup by street address.
+- **Permit bulletins** (`app/listings/permit_feed.py`): Lupapiste's public RSS of building-permit decisions
+  (~130 municipalities) -> Ryhti building check (only kerros-/rivitalot) -> decision PDF "Toimenpide" /
+  "Lisäselvitykset" -> keyword types -> PRH name -> `import_listings(source="lupapiste")`. No personal data is
+  kept from the PDF. Scheduler job `permit_feed_import` only with `PERMIT_FEED_ENABLED=true`
+  (`PERMIT_FEED_ORGANIZATIONS`, default all); by hand `flask import-permits [--kunta 091] [--dry-run]`.
+  Tests: `tests/test_permit_feed.py` (network faked).
 - n8n ↔ CRM API: `/api/v1/n8n/listings/*` (`app/listings/routes.py`), auth header `X-N8N-Secret`.
 - n8n workflows: `n8n/workflows/flowleads-{crawler,analyzer,enricher}.json`. They are **generated**:
   edit `n8n/tools/build_catalogue_workflows.py` and run

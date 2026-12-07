@@ -254,6 +254,36 @@ def register_cli(app):
         if not yes:
             click.echo("Aja uudelleen valitsimella --yes poistaaksesi pysyvästi.")
 
+    @app.cli.command("import-permits")
+    @click.option("--kunta", "municipalities", multiple=True, help="Kuntanumero, e.g. 091 (repeatable). Default: all.")
+    @click.option("--dry-run", is_flag=True, help="Fetch and show the rows, import nothing.")
+    @with_appcontext
+    def import_permits_cmd(municipalities, dry_run):
+        """Import renovation permits from Lupapiste bulletins into the catalogue."""
+        from app.listings.permit_feed import PermitFeedError, run_permit_feed
+
+        try:
+            result = run_permit_feed(municipalities=list(municipalities) or None, dry_run=dry_run, log=click.echo)
+        except PermitFeedError as exc:
+            click.echo(f"Virhe: {exc}")
+            sys.exit(1)
+        s = result["stats"]
+        click.echo(
+            f"Syötteitä {s['feeds']}, kuulutuksia {s['bulletins']}, remonttikuulutuksia {s['candidates']}, "
+            f"uusia {s['new']}, taloyhtiökohteita {s['rows']} (taloyhtiön nimi {s['named']}), virheitä {s['errors']}."
+        )
+        if dry_run:
+            for row in result["rows"] or []:
+                types = ", ".join(r["remonttityyppi"] for r in row["renovations"]) or "Analyzerille"
+                click.echo(f"  {row['kaupunki']}: {row['taloyhtio'] or row['osoite']} - {types}")
+            click.echo("Kuiva-ajo, mitään ei tuotu.")
+        elif result["import"]:
+            i = result["import"]
+            click.echo(
+                f"Tuotu: uusia {i['created']}, päivitetty {i['updated']}, analysoitu {i['analysed']}, "
+                f"Analyzerille {i['queued']}, osumia {i['matches']}, virheitä {len(i['errors'])}."
+            )
+
     @app.cli.command("registry-sync")
     @click.option(
         "--step",

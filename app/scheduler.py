@@ -461,6 +461,26 @@ def register_scheduler_jobs(scheduler: BlockingScheduler, app) -> None:
                 db.session.rollback()
                 logger.exception("Registry sync failed")
 
+    def run_permit_feed_import():
+        """New renovation permits from Lupapiste bulletins (PERMIT_FEED_ENABLED)."""
+        with app.app_context():
+            from app.extensions import db
+            from app.listings.permit_feed import run_permit_feed
+
+            try:
+                result = run_permit_feed()
+                stats, imported = result["stats"], result["import"] or {}
+                logger.info(
+                    "Permit feed: %s bulletin(s), %s new housing-company target(s), %s created, %s match(es)",
+                    stats["bulletins"],
+                    stats["rows"],
+                    imported.get("created", 0),
+                    imported.get("matches", 0),
+                )
+            except Exception:
+                db.session.rollback()
+                logger.exception("Permit feed import failed")
+
     def run_reap_stuck_search_jobs():
         with app.app_context():
             from app.extensions import db
@@ -683,6 +703,14 @@ def register_scheduler_jobs(scheduler: BlockingScheduler, app) -> None:
             run_notify_failed_search_jobs,
             IntervalTrigger(minutes=15),
             id="notify_failed_search_jobs",
+            replace_existing=True,
+        )
+    if app.config.get("PERMIT_FEED_ENABLED"):
+        # Lupapiste building-permit bulletins -> catalogue (app/listings/permit_feed.py).
+        scheduler.add_job(
+            run_permit_feed_import,
+            CronTrigger(hour=5, minute=15, timezone="UTC"),
+            id="permit_feed_import",
             replace_existing=True,
         )
 
