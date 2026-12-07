@@ -1,31 +1,20 @@
-"""AI Playbook — rule-based sales guidance for lead detail."""
+"""Lead detail plan card: AI summary, next-step recommendation and score.
+
+No e-mail templates or call scripts: customers write their own sales texts."""
 
 from __future__ import annotations
 
-import re
 from datetime import datetime, timedelta, timezone
 
-from app.email.utils import sender_display_name
 from app.extensions import db
 from app.leads.models import Activity, Lead
 from app.leads.services import LeadService
-from app.streams.models import OrgLeadSettings
 from app.users.models import User
 
 RISK_RECOMMENDATIONS = frozenset(
     {"Ota yhteyttä nyt", "Muistuta tarjouksesta", "Seuraa välittömästi"}
 )
 FOLLOWUP_RECOMMENDATIONS = frozenset({"Muistuta tarjouksesta", "Seuraa välittömästi"})
-
-INDUSTRY_QUESTIONS = {
-    "SaaS": "ohjelmistopalveluiden skaalautuminen ja asiakashankinta",
-    "Rakentaminen": "projektinhallinta ja tarjousprosessien tehostaminen",
-    "Teollisuus": "tuotannon digitalisaatio",
-    "Kauppa": "verkkomyynnin ja asiakaskokemuksen kehittäminen",
-    "Terveys": "potilas- ja potilastietojärjestelmien integraatiot",
-    "Rahoitus": "sääntelyn noudattaminen ja prosessiautomaatio",
-}
-
 
 def _days_since_contact(lead: Lead, organization_id: int, now: datetime) -> int | None:
     row = (
@@ -91,45 +80,6 @@ def recommendation_pill_class(rec_type: str) -> str:
     }.get(rec_type, "playbook-pill--opportunity")
 
 
-def _resolve_industry(lead: Lead, organization_id: int) -> str:
-    if lead.industry:
-        return lead.industry
-    if lead.ai_company_info and lead.ai_company_info.get("industry"):
-        return str(lead.ai_company_info["industry"]).strip()
-    settings = OrgLeadSettings.query.filter_by(organization_id=organization_id).first()
-    if settings and settings.default_industry:
-        return settings.default_industry
-    return "AI-automaatio"
-
-
-def _industry_question(industry: str) -> str:
-    for key, question in INDUSTRY_QUESTIONS.items():
-        if key.lower() in industry.lower():
-            return question
-    return "digitalisaatio ja prosessien tehostaminen"
-
-
-def _shorten_summary(summary: str | None, max_len: int = 120) -> str:
-    if not summary:
-        return "yrityksenne profiili sopii hyvin palveluihimme"
-    text = summary.strip()
-    match = re.match(r"^(.+?[.!?])(?:\s|$)", text)
-    sentence = match.group(1) if match else text
-    if len(sentence) > max_len:
-        return sentence[: max_len - 1].rstrip() + "…"
-    return sentence
-
-
-def _recommendation_email_phrase(recommendation: str | None, score: int | None) -> str:
-    if recommendation == "Lähetä tarjous":
-        return "lähettämään teille räätälöidyn tarjouksen"
-    if recommendation and "yhteyttä" in recommendation.lower():
-        return "pitämään yhteyttä ja kuulemaan ajankohtaisista tarpeistanne"
-    if score is not None and score >= 70:
-        return "tehostamaan myynti- ja markkinointiprosessejaan"
-    return "hyödyntämään AI-automaatiota arjessa"
-
-
 def _attach_ai_recommendation(lead: Lead, organization_id: int, now: datetime) -> str | None:
     from app.proposals.models import Proposal
 
@@ -177,78 +127,10 @@ def _attach_ai_recommendation(lead: Lead, organization_id: int, now: datetime) -
     return _format_recommendation(lead, raw, organization_id, now)
 
 
-def build_email_template(
-    lead: Lead,
-    *,
-    sender_name: str,
-    industry: str,
-    recommendation: str | None,
-) -> dict[str, str]:
-    first_name = (lead.first_name or "Hei").strip()
-    company = (lead.company or "yrityksenne").strip()
-    subject = f"Yhteistyömahdollisuus — {company}"
-    hook = _recommendation_email_phrase(recommendation, lead.score)
-    body = (
-        f"Hei {first_name},\n\n"
-        f"Olen {sender_name} Flowly Solutionsista. Olemme erikoistuneet {industry} "
-        f"ja autamme yrityksiä kuten {company} {hook}.\n\n"
-        f"Voisiko teillä olla hetki jutella tällä viikolla?\n\n"
-        f"Ystävällisin terveisin,\n"
-        f"{sender_name}"
-    )
-    return {"subject": subject, "body": body}
-
-
-def build_call_script(
-    lead: Lead,
-    *,
-    sender_name: str,
-    industry: str,
-    ai_summary: str | None,
-    recommendation: str | None,
-) -> str:
-    first_name = (lead.first_name or "asiakas").strip()
-    company = (lead.company or "yritys").strip()
-    summary_line = _shorten_summary(ai_summary)
-    question = _industry_question(industry)
-    return (
-        f"Soittoavaus {first_name}:lle:\n\n"
-        f"1. Esittely: 'Hei, olen {sender_name} Flowlylta — soitan koska {company} "
-        f"nousi esiin hakuprofiilissamme.'\n"
-        f"2. Avaus: '{summary_line}'\n"
-        f"3. Kysymys: 'Onko {question} teillä ajankohtainen?'\n"
-        f"4. CTA: 'Voisiko varata 15 min Teams-palaverin tällä viikolla?'"
-    )
-
-
-def _sender_name(user: User | None) -> str:
-    if user is None:
-        return sender_display_name()
-    org = getattr(user, "organization", None)
-    if org and org.email_from_name:
-        return org.email_from_name
-    return user.email.split("@")[0]
-
-
 def get_playbook_data(lead: Lead, organization_id: int, user: User | None = None) -> dict:
     now = datetime.now(timezone.utc)
     recommendation = _attach_ai_recommendation(lead, organization_id, now)
     rec_type = recommendation_type(recommendation)
-    industry = _resolve_industry(lead, organization_id)
-    sender = _sender_name(user)
-    email_template = build_email_template(
-        lead,
-        sender_name=sender,
-        industry=industry,
-        recommendation=recommendation,
-    )
-    call_script = build_call_script(
-        lead,
-        sender_name=sender,
-        industry=industry,
-        ai_summary=lead.ai_summary,
-        recommendation=recommendation,
-    )
     score = lead.score
     return {
         "ai_summary": lead.ai_summary or "",
@@ -259,7 +141,4 @@ def get_playbook_data(lead: Lead, organization_id: int, user: User | None = None
         "score": score,
         "score_label": score_label(score),
         "score_bar_class": score_bar_class(score),
-        "email_template": email_template,
-        "call_script": call_script,
-        "sender_name": sender,
     }

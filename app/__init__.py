@@ -529,6 +529,8 @@ def _renovation_stage_label(renovation) -> str:
 
 
 def _register_root_routes(app):
+    from app.core.labels_fi import TEMPLATE_HELPERS as FI_TEMPLATE_HELPERS
+
     @app.context_processor
     def inject_ui_helpers():
         def has_endpoint(endpoint_name: str) -> bool:
@@ -548,6 +550,7 @@ def _register_root_routes(app):
             "ACTIVITY_LABELS_FI": ACTIVITY_LABELS_FI,
             "LEAD_STATUS_LABELS_FI": LEAD_STATUS_LABELS_FI,
             "SOURCE_LABELS_FI": SOURCE_LABELS_FI,
+            **FI_TEMPLATE_HELPERS,
         }
 
     @app.template_filter("helsinki")

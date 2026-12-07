@@ -217,8 +217,8 @@
           {% for item in stage_leads %}
           {% set lead = item.get('lead') if item is mapping else item %}
           {% if lead %}
-          {% set company_label = lead.company or lead.display_name %}
-          {% set contact_label = lead.display_name if lead.company and lead.display_name != lead.company else '' %}
+          {% set company_label = lead.target_name %}
+          {% set contact_label = lead.contact_label %}
           {% set in_new_stage = stage_display == 'Uusi liidi' %}
           {% set deal_amount = lead.deal_value|float if lead.deal_value else 0 %}
           {% set stage_days = item.get('stage_days', 0) if item is mapping else 0 %}

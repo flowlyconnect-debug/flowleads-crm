@@ -53,7 +53,7 @@ def email_settings():
                 user_id=current_user.id,
             )
             db.session.commit()
-            flash("Email settings saved.", "success")
+            flash("Sähköpostiasetukset tallennettu.", "success")
         except EmailServiceError as exc:
             db.session.rollback()
             flash(exc.message, "danger")
@@ -180,7 +180,7 @@ def _create_email_template(org_id: int):
                 body_text_template=form.body_text_template.data,
             )
             db.session.commit()
-            flash("Template created.", "success")
+            flash("Pohja luotu.", "success")
             return redirect(url_for("settings.email_templates_list", organization_id=org_id))
         except EmailServiceError as exc:
             db.session.rollback()
@@ -238,7 +238,7 @@ def email_templates_edit(template_id):
                 body_text_template=form.body_text_template.data,
             )
             db.session.commit()
-            flash("Template updated.", "success")
+            flash("Pohja päivitetty.", "success")
             return redirect(url_for("settings.email_templates_list", organization_id=org_id))
         except EmailServiceError as exc:
             db.session.rollback()
@@ -260,7 +260,7 @@ def email_templates_delete(template_id):
         template = TemplateService.get_template(template_id, org_id)
         TemplateService.delete_template(template, current_user.id)
         db.session.commit()
-        flash("Template deleted.", "success")
+        flash("Pohja poistettu.", "success")
     except EmailServiceError as exc:
         db.session.rollback()
         flash(exc.message, "danger")

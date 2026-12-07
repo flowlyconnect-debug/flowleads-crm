@@ -65,7 +65,7 @@ def create_api_key_route():
         except (TypeError, ValueError):
             org_id = 0
         if not org_id:
-            flash("Organization is required.", "danger")
+            flash("Organisaatio puuttuu.", "danger")
             return redirect(url_for("settings.api_keys"))
 
     name = request.form.get("name", "").strip()
@@ -116,7 +116,7 @@ def revoke_api_key_route(key_id: int):
     try:
         revoke_api_key(key_id, revoked_by=current_user.id, organization_id=org_scope)
         db.session.commit()
-        flash("API key revoked.", "success")
+        flash("API-avain poistettu käytöstä.", "success")
     except APIKeyServiceError as exc:
         db.session.rollback()
         flash(exc.message, "danger")

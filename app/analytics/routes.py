@@ -970,7 +970,7 @@ def reports_export():
     organization_id = resolve_organization_id()
     export_type = request.args.get("type", "")
     if export_type not in EXPORT_TYPES:
-        flash("Invalid export type.", "danger")
+        flash("Tuntematon vientityyppi.", "danger")
         return redirect(url_for("analytics.reports", organization_id=organization_id))
 
     range_key = request.args.get("range", "this_month")

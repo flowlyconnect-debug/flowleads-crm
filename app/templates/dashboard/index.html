@@ -146,15 +146,15 @@
         {% set created_days = (now.date() - lead.created_at.date()).days if lead.created_at else none %}
         <a class="work-row" href="{{ url_for('leads.detail', lead_id=lead.id, **org_q) }}"
            data-lead-id="{{ lead.id }}"
-           data-name="{{ lead.company or lead.display_name }}"
-           data-contact="{{ lead.display_name if lead.company and lead.display_name != lead.company else '' }}"
+           data-name="{{ lead.target_name }}"
+           data-contact="{{ lead.contact_label }}"
            data-source="{{ lead.source or '' }}"
            data-stage="{{ lead.stage.name if lead.stage else '' }}"
            data-stage-color="{{ lead.stage.color if lead.stage and lead.stage.color else '' }}"
            data-deal-value="{{ lead.deal_value|float if lead.deal_value is not none else '' }}"
            data-created-days="{{ created_days if created_days is not none else '' }}">
           <span class="work-row__main">
-            <span class="work-row__name">{{ lead.company or lead.display_name }}</span>
+            <span class="work-row__name">{{ lead.target_name }}</span>
             <span class="work-row__meta">
               <span class="lead-source">{{ source_label(lead.source) }}</span>
               <span class="lead-stage"><span class="lead-stage__dot" style="background: {{ lead.stage.color if lead.stage and lead.stage.color else '#94A3B8' }}"></span>{{ stage_label(lead.stage.name if lead.stage else none) }}</span>

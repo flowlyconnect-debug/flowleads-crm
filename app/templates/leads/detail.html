@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% from "_macros.html" import score_badge, ai_status_badge, probability_badge %}
 {% from "components/pts.html" import pts_cells %}
-{% block title %}{{ lead.display_name }} — FlowLeads{% endblock %}
+{% block title %}{{ lead.target_name }} — FlowLeads{% endblock %}
 {% block content %}
 <input type="hidden" id="csrf-token" value="{{ csrf_token() }}">
 
 <section class="lead-profile-layout">
-  {% set target_name = lead.company or lead.display_name %}
-  {% set contact_person = lead.display_name if lead.company and lead.display_name != lead.company else '' %}
+  {% set target_name = lead.target_name %}
+  {% set contact_person = lead.contact_label %}
   {% set open_tasks = lead_tasks|rejectattr('status', 'in', ['completed', 'cancelled'])|list if lead_tasks is defined else [] %}
   {% set next_task = (open_tasks|selectattr('due_date')|sort(attribute='due_date')|first) or (open_tasks|first) %}
   {% set is_closed_lead = lead.status in ('won', 'lost') %}
@@ -113,15 +113,15 @@
         <div class="playbook-card__body">
           <section class="playbook-section">
             <h3 class="playbook-section__label">Miksi tämä liidi on relevantti?</h3>
-            {% if lead.ai_enrichment_status in ('pending', 'processing') %}
+            {% if lead.ai_enrichment_status in ('pending', 'processing') and not lead.ai_enrichment_stalled %}
             <div class="playbook-skeleton" aria-busy="true">
               <div class="playbook-skeleton__line"></div>
               <div class="playbook-skeleton__line playbook-skeleton__line--short"></div>
               <p class="playbook-pending-msg">AI analysoi liidiä…</p>
             </div>
-            {% elif lead.ai_enrichment_status == 'failed' %}
+            {% elif lead.ai_enrichment_status == 'failed' or lead.ai_enrichment_stalled %}
             <div class="playbook-failed">
-              <p>Analyysi ei onnistunut</p>
+              <p>{{ 'Analyysi ei valmistunut ajoissa' if lead.ai_enrichment_stalled else 'Analyysi ei onnistunut' }}</p>
               <form method="post" action="{{ url_for('leads.enrich_lead', lead_id=lead.id, organization_id=organization_id) if current_user.is_superadmin() else url_for('leads.enrich_lead', lead_id=lead.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="btn btn-secondary btn-sm">Yritä uudelleen</button>
@@ -566,7 +566,7 @@
                 <form method="post" action="{{ url_for('proposals.create_proposal', **org_query) }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <input type="hidden" name="lead_id" value="{{ lead.id }}">
-                  <input type="hidden" name="title" value="Tarjous — {{ lead.company or lead.display_name }}">
+                  <input type="hidden" name="title" value="Tarjous — {{ lead.target_name }}">
                   <input type="hidden" name="line_items" value='[{"description":"Palvelu","quantity":1,"unit_price":0,"discount_percent":0}]'>
                   <button type="submit" class="btn btn-primary btn-sm">Luo tarjous</button>
                 </form>
@@ -795,7 +795,7 @@
           <div class="mt-4 flex gap-2 flex-wrap">
             <form method="post" action="{{ url_for('leads.enrich_lead', lead_id=lead.id, organization_id=organization_id) if current_user.is_superadmin() else url_for('leads.enrich_lead', lead_id=lead.id) }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <button type="submit" class="btn btn-secondary btn-sm" {% if lead.ai_enrichment_status in ('pending', 'processing') %}disabled{% endif %}>
+              <button type="submit" class="btn btn-secondary btn-sm" {% if lead.ai_enrichment_status in ('pending', 'processing') and not lead.ai_enrichment_stalled %}disabled{% endif %}>
                 {% if lead.ai_enriched %}Rikasta uudelleen{% else %}Rikasta AI:lla{% endif %}
               </button>
             </form>
