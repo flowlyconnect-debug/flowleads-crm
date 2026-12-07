@@ -130,3 +130,38 @@ def test_a_chain_gets_the_number_of_the_unit_in_the_listings_city(app, client):
         phones = _phones()
         assert phones["As Oy Helsinki"] == "010 755 6043" and phones["As Oy Pori"] == "010 755 6000"
         assert phones["As Oy Rauma"] == "010 755 6250"
+
+
+def test_the_filled_list_is_imported_on_the_numbers_page(app, client):
+    import io
+
+    from app.users.services import create_user
+    from tests.test_targets import PASSWORD
+
+    with app.app_context():
+        root = create_user("root-office-import@test.com", PASSWORD, role="superadmin")
+        root.totp_enabled = True
+        _listing(1, taloyhtio="As Oy Tuonti", isannoitsija="Vakka Isännöinti Oy")
+        db.session.commit()
+        email = root.email
+
+    _login(client, email)
+    assert 'name="next" value="offices"' in client.get("/admin/catalogue/offices").get_data(as_text=True)
+    data = {"next": "offices", "file": (io.BytesIO("isannointitoimisto;puhelin\r\nVakka Isännöinti Oy;040 840 2987\r\n".encode()), "lista.csv")}
+    response = client.post("/admin/catalogue/offices/import", data=data, content_type="multipart/form-data")
+    assert response.status_code == 302 and response.headers["Location"].endswith("/admin/catalogue/offices")
+    page = client.get("/admin/catalogue/offices").get_data(as_text=True)
+    assert "1 kohdetta sai toimiston numeron" in page
+    with app.app_context():
+        assert _phones()["As Oy Tuonti"] == "040 840 2987"
+
+
+def test_an_office_list_in_the_listing_import_says_where_it_belongs(app):
+    import pytest
+
+    from app.listings.import_services import parse_listing_csv
+    from app.listings.services import ListingServiceError
+
+    with pytest.raises(ListingServiceError) as error:
+        parse_listing_csv("isannointitoimisto;puhelin\r\nVakka Isännöinti Oy;040 840 2987\r\n".encode())
+    assert "isännöintitoimistojen lista" in error.value.message

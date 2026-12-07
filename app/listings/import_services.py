@@ -212,6 +212,11 @@ def parse_listing_csv(data: bytes) -> list[dict]:
 
     columns = [_HEADER_TO_COLUMN.get(_header_key(cell)) for cell in header]
     if "maakunta" not in columns:
+        if any(_header_key(cell) in ("isannointitoimisto", "toimisto") for cell in header):
+            # an office list picked in the listing form: say where it belongs
+            raise ListingServiceError(
+                "Tämä on isännöintitoimistojen lista, ei kohdetiedosto. Tuo se alempaa kohdasta Isännöintitoimistot (Tuo toimistot)."
+            )
         raise ListingServiceError("Tiedostosta puuttuu sarake 'maakunta'.")
     if "taloyhtio" not in columns and "osoite" not in columns:
         raise ListingServiceError("Tiedostosta puuttuu sarake 'taloyhtio' tai 'osoite'.")
