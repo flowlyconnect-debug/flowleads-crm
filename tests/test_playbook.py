@@ -117,8 +117,9 @@ def test_playbook_endpoint_returns_ai_summary(client, app):
     assert data["data"]["ai_summary"] == summary
 
 
-def test_playbook_email_template_contains_lead_fields(client, app):
-    ctx = _setup_org(app, "pb-email")
+def test_playbook_has_no_sales_texts(client, app):
+    """No e-mail template or call script: customers write their own sales texts."""
+    ctx = _setup_org(app, "pb-nosales")
     _login(client, ctx["admin_email"])
     lead_id = _create_lead(
         app,
@@ -132,26 +133,8 @@ def test_playbook_email_template_contains_lead_fields(client, app):
 
     response = client.get(f"/api/leads/{lead_id}/playbook")
     data = response.get_json()["data"]
-    assert "Liisa" in data["email_template"]["body"]
-    assert "Nokia Oy" in data["email_template"]["subject"]
-
-
-def test_playbook_call_script_contains_sender_name(client, app):
-    ctx = _setup_org(app, "pb-call")
-    _login(client, ctx["admin_email"])
-    lead_id = _create_lead(
-        app,
-        ctx["org_id"],
-        ctx["admin_id"],
-        ai_enrichment_status="completed",
-        ai_enriched=True,
-        ai_summary="Kasvava SaaS-yritys.",
-    )
-
-    response = client.get(f"/api/leads/{lead_id}/playbook")
-    data = response.get_json()["data"]
-    sender = ctx["admin_email"].split("@")[0]
-    assert sender in data["call_script"]
+    assert "email_template" not in data
+    assert "call_script" not in data
 
 
 # --- UI ---

@@ -225,7 +225,7 @@ def logout():
     logout_user()
     log_audit("logout", user_id=user_id, organization_id=org_id)
     db.session.commit()
-    flash("You have been signed out.", "info")
+    flash("Olet kirjautunut ulos.", "info")
     return redirect(url_for("auth.login"))
 
 
@@ -234,15 +234,15 @@ def register():
     from flask import current_app
 
     if not current_app.config.get("PUBLIC_REGISTRATION_ENABLED"):
-        flash("Registration is not available.", "warning")
+        flash("Rekisteröityminen ei ole käytössä.", "warning")
         return redirect(url_for("auth.login"))
 
     form = RegisterForm()
     if form.validate_on_submit():
         if form.password.data != form.password_confirm.data:
-            flash("Passwords do not match.", "danger")
+            flash("Salasanat eivät täsmää.", "danger")
         else:
-            flash("Registration is disabled.", "warning")
+            flash("Rekisteröityminen ei ole käytössä.", "warning")
     return render_template("auth/register.html", form=form)
 
 
@@ -279,30 +279,30 @@ def reset_password(token):
     token_record = get_valid_password_reset_token(token)
     form = ResetPasswordForm()
     if token_record is None:
-        flash("The reset link is invalid or has expired.", "danger")
+        flash("Linkki ei kelpaa tai se on vanhentunut. Pyydä uusi linkki.", "danger")
         return redirect(url_for("auth.reset_password_request"))
 
     user = get_user_by_id(token_record.user_id)
     if user is None or not user.can_login_ui():
-        flash("The reset link is invalid or has expired.", "danger")
+        flash("Linkki ei kelpaa tai se on vanhentunut. Pyydä uusi linkki.", "danger")
         return redirect(url_for("auth.reset_password_request"))
 
     if form.validate_on_submit():
         if form.password.data != form.password_confirm.data:
-            flash("Passwords do not match.", "danger")
+            flash("Salasanat eivät täsmää.", "danger")
         else:
             try:
                 change_password(user, form.password.data)
                 consume_password_reset_token(token_record)
                 db.session.commit()
-                flash("Your password has been updated.", "success")
+                flash("Salasana on vaihdettu.", "success")
                 return redirect(url_for("auth.login"))
             except UserServiceError as exc:
                 db.session.rollback()
                 flash(exc.message, "danger")
             except SQLAlchemyError:
                 db.session.rollback()
-                flash("Unable to reset password. Please try again.", "danger")
+                flash("Salasanan vaihto epäonnistui. Yritä uudelleen.", "danger")
 
     return render_template("auth/reset_password.html", form=form, token=token)
 
@@ -367,6 +367,6 @@ def two_fa_verify():
                     "warning" if left <= 2 else "info",
                 )
             return redirect(url_for("analytics.dashboard"))
-        flash("Invalid verification code.", "danger")
+        flash("Koodi ei kelpaa. Tarkista koodi sovelluksesta ja yritä uudelleen.", "danger")
 
     return render_template("auth/two_fa_verify.html", form=form)

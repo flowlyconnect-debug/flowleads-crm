@@ -232,7 +232,7 @@ def create_task():
 
     quick_form = QuickTaskForm()
     if not quick_form.validate_on_submit():
-        flash("Invalid task data.", "danger")
+        flash("Tarkista tehtävän tiedot.", "danger")
         return redirect(url_for("tasks.list_tasks", tab="today", **_org_query_suffix(organization_id)))
 
     data = quick_form.to_service_data()
@@ -246,7 +246,7 @@ def create_task():
             actor_role=current_user.role,
         )
         db.session.commit()
-        flash("Task created.", "success")
+        flash("Tehtävä luotu.", "success")
     except TaskServiceError as exc:
         db.session.rollback()
         flash(exc.message, "danger")
@@ -334,7 +334,7 @@ def complete_task(task_id: int):
         db.session.commit()
         if wants_json:
             return json_success({"task_id": task_id, "status": "completed"})
-        flash("Task completed.", "success")
+        flash("Tehtävä merkitty tehdyksi.", "success")
     except TaskServiceError as exc:
         db.session.rollback()
         if wants_json:

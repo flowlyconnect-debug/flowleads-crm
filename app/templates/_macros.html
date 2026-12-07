@@ -131,6 +131,8 @@
 {% if lead.ai_enriched_at %}
 <span class="ai-meta">({{ (lead.ai_enriched_at|helsinki).strftime('%Y-%m-%d %H:%M') }})</span>
 {% endif %}
+{% elif lead.ai_enrichment_stalled %}
+<span class="badge ai-failed">AI-rikastus ei valmistunut</span>
 {% elif lead.ai_enrichment_status in ('pending', 'processing') %}
 <span class="badge ai-pending">Rikastetaan…</span>
 {% elif lead.ai_enrichment_status == 'failed' %}

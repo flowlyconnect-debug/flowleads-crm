@@ -348,7 +348,9 @@ class AutomationEngine:
             return False, "No assignee for task."
 
         due_days = int(config.get("due_days", 1))
-        due_date = _utc_now() + timedelta(days=due_days)
+        from app.tasks.services import business_days_ahead
+
+        due_date = business_days_ahead(due_days)
         TaskService.create(
             {
                 "title": config.get("title", "Automaatiotehtävä"),

@@ -110,6 +110,11 @@ class Config:
         "true",
         "yes",
     )
+    # Building-permit bulletins from Lupapiste RSS (app/listings/permit_feed.py).
+    # Off by default; `flask import-permits` runs it by hand. Organizations:
+    # "all" or a comma list of kuntanumerot (e.g. "091,837").
+    PERMIT_FEED_ENABLED = os.environ.get("PERMIT_FEED_ENABLED", "false").lower() in ("1", "true", "yes")
+    PERMIT_FEED_ORGANIZATIONS = os.environ.get("PERMIT_FEED_ORGANIZATIONS", "all")
     LISTING_CRAWL_REGIONS = os.environ.get("LISTING_CRAWL_REGIONS", "all")
     LISTING_INCREMENTAL_MAX_PAGES = int(os.environ.get("LISTING_INCREMENTAL_MAX_PAGES", "10"))
     LISTING_FULL_PAGES_PER_RUN = int(os.environ.get("LISTING_FULL_PAGES_PER_RUN", "30"))

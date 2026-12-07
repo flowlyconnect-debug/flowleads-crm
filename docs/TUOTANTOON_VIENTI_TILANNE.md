@@ -548,6 +548,21 @@ audit-lokissa), vaikka ajastimen loki sanoo "executed successfully". Ks. Seuraav
   saada mukaan jo tuontiriveille. Noin 1 010 kohteella on isännöitsijän nimi ilman numeroa (toimistolista auttaa),
   noin 720:llä vain taloyhtiön nimi.
 
+## Tehty 7.12.2026 (2): Lupapisteen lupakuulutukset ja liidisivun korjaukset
+
+- **Toinen kohdelähde: rakennuslupapäätökset** (`app/listings/permit_feed.py`): Lupapisteen julkinen RSS
+  (~128 kuntaa) -> Ryhti (vain kerros- ja rivitalot) -> päätös-PDF:n toimenpide -> urakkatyypit -> PRH:n
+  taloyhtiönimi -> `import_listings(source="lupapiste")`. Näyttö kirjataan "Lupa myönnetty ...", joten vaihe on
+  `decided`. Koko maan kuivaharjoitus: 69 taloyhtiökohdetta (12 nimellä) yhdestä haun ikkunasta. Ajastin
+  (`permit_feed_import`, klo 05:15 UTC) on **pois päältä**, kunnes `PERMIT_FEED_ENABLED=true`. Käsin:
+  `flask import-permits --dry-run` (Renderin Shell). Myös `scripts/ryhti_permits_to_csv.py` CSV-tuontiin.
+- **Liidisivun korjaukset (PR 52:n korjausosa):** katalogiliidi nimetään taloyhtiön ja remontin mukaan
+  (`Lead.target_name`), isännöitsijä näkyy yhteyshenkilönä; automaattitehtävät eivät erääntyisi viikonloppuna
+  ja ensimmäinen tehtävä nimeää kohteen; jumiin jäänyt AI-rikastus näkyy 15 min jälkeen ja sen voi ajaa uudelleen;
+  loput englanninkieliset ilmoitukset suomeksi (`app/core/labels_fi.py`).
+- **Sähköpostipohja ja soittorunko poistettu kokonaan** (`app/leads/playbook.py`): asiakkaat kirjoittavat
+  omat myyntitekstinsä. PR 52:n remonttiaiheiset myyntitekstit jätettiin pois.
+
 ## Seuraavaksi
 
 Käyttäjän tehtävät (vaativat tilejä ja avaimia):
@@ -570,6 +585,8 @@ Käyttäjän tehtävät (vaativat tilejä ja avaimia):
 4. **Sähköposti.** `email_logs` on tyhjä eikä millään organisaatiolla ole Mailgun-domainia. Aja
    `flask send-test-email` ja testaa kutsu- ja salasananpalautusviestit.
 5. **Renderin health check** käyttöön: blueprint-synkka tai polku käsin palvelun asetuksiin.
+5b. **Lupakuulutukset päälle?** Aja ensin `flask import-permits --dry-run` Renderin Shellissä. Jos rivit näyttävät
+   hyviltä, aseta ajastimelle `PERMIT_FEED_ENABLED=true` (valinnaisesti `PERMIT_FEED_ORGANIZATIONS=091,837,...`).
 
 0. **Aja `flask system-check`** Renderin Shellissä (tai avaa `/admin/system`): se kertoo kohdat 1–5 kerralla.
    Hinta on päätetty: kaikki 149 €/kk + alv (`app/billing/plans.py`).
