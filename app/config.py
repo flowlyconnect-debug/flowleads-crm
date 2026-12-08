@@ -179,6 +179,16 @@ class Config:
     ANNOUNCEMENTS_ENABLED = os.environ.get("ANNOUNCEMENTS_ENABLED", "true").lower() in ("1", "true", "yes")
     # also publish buildings with no linked housing company (otherwise: permits only)
     REGISTRY_PUBLISH_UNLINKED = os.environ.get("REGISTRY_PUBLISH_UNLINKED", "false").lower() in ("1", "true", "yes")
+    # which register signals become targets: permit (Ryhti alteration permit),
+    # heating (oil heating), age (typical renovation interval, the weakest)
+    REGISTRY_PUBLISH_KINDS = os.environ.get("REGISTRY_PUBLISH_KINDS", "permit,heating,age")
+    # a permit on a building with no linked housing company: no name, so no
+    # property manager to call (and Lupapiste often has the same permit)
+    REGISTRY_PUBLISH_UNLINKED_PERMITS = os.environ.get("REGISTRY_PUBLISH_UNLINKED_PERMITS", "true").lower() in (
+        "1",
+        "true",
+        "yes",
+    )
     # Kohteet map (app/listings/geo.py). Tiles: any XYZ tile server; the default
     # OpenStreetMap server suits light use only (tile usage policy), switch to a
     # commercial provider (e.g. MapTiler with a key in the URL) for heavy use.

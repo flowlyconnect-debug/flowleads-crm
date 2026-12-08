@@ -143,7 +143,8 @@ Full design: `docs/ARKKITEHTUURI_KOHDEKATALOGI.md`. In short:
   building → taloyhtiö and turned into `RegistrySignal`s (permit / oil heating / age). `app/registry/publish.py` turns them
   into catalogue targets marked **"ennuste"** (`Listing.is_estimate`) only with `REGISTRY_TARGETS_PUBLISH`, and they are matched
   only for organizations with the `registry_targets` module (off for everyone). Every place that shows a renovation must
-  keep the estimate visible. Details in the architecture doc ("Julkiset rekisterit"). Tests: `tests/test_registry.py`,
+  keep the estimate visible. `REGISTRY_PUBLISH_KINDS` (prod `permit,heating`, no age estimates) and
+  `REGISTRY_PUBLISH_UNLINKED_PERMITS` (prod `false`) narrow what is published. Details in the architecture doc ("Julkiset rekisterit"). Tests: `tests/test_registry.py`,
   `tests/test_registry_estimates.py`.
 - `scripts/ryhti_permits_to_csv.py` (stdlib only, network) builds such a CSV from open data: recent building
   permits from SYKE Ryhti + PRH housing-company lookup by street address.

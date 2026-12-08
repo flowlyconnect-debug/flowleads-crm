@@ -160,3 +160,30 @@ def test_a_fact_beats_an_estimate_on_the_timeline():
     strip = pts_strip([guess, fact], now=NOW)
     marks = [m for cell in strip["years"] for m in cell["marks"]]
     assert len(marks) == 1 and marks[0]["estimate"] is False
+
+
+def test_publish_only_chosen_kinds_and_named_permits(app, synced):
+    """Production 8.12.2026: permits and oil heating, no age estimates, and a
+    permit only on a building whose housing company is known."""
+    app.config["REGISTRY_PUBLISH_KINDS"] = "permit,heating"
+    app.config["REGISTRY_PUBLISH_UNLINKED_PERMITS"] = False
+    try:
+        with app.app_context():
+            _publish(app)
+            listings = {l.osoite: l for l in Listing.query.filter_by(source="ryhti", is_active=True)}
+            assert "Kauppakatu 5" not in listings  # unlinked permit: no name, nobody to call
+            assert listings, "the linked buildings with heating or permit signals are published"
+            for listing in listings.values():
+                assert listing.taloyhtio
+                kinds = {r.remonttityyppi for r in listing.renovations}
+                assert kinds <= {HEATING, "Muu remontti"}, kinds  # no age estimates
+
+            # back to every kind: the age estimates come (and nothing breaks)
+            app.config["REGISTRY_PUBLISH_KINDS"] = "permit,heating,age"
+            counts = publish_targets(now=NOW)
+            assert counts["updated"] + counts["created"] >= 1
+            harmala = Listing.query.filter_by(osoite="Härmälänkatu 13").one()
+            assert "Putkiremontti" in {r.remonttityyppi for r in harmala.renovations}
+    finally:
+        app.config["REGISTRY_PUBLISH_KINDS"] = "permit,heating,age"
+        app.config["REGISTRY_PUBLISH_UNLINKED_PERMITS"] = True
