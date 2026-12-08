@@ -585,8 +585,9 @@ Käyttäjän tehtävät (vaativat tilejä ja avaimia):
 4. **Sähköposti.** `email_logs` on tyhjä eikä millään organisaatiolla ole Mailgun-domainia. Aja
    `flask send-test-email` ja testaa kutsu- ja salasananpalautusviestit.
 5. **Renderin health check** käyttöön: blueprint-synkka tai polku käsin palvelun asetuksiin.
-5b. **Lupakuulutukset päälle?** Aja ensin `flask import-permits --dry-run` Renderin Shellissä. Jos rivit näyttävät
-   hyviltä, aseta ajastimelle `PERMIT_FEED_ENABLED=true` (valinnaisesti `PERMIT_FEED_ORGANIZATIONS=091,837,...`).
+5b. (Tehty 8.12.) **Lupakuulutukset päällä.** Tuotannon kuiva-ajo: 128 syötettä, 67 taloyhtiökohdetta (10 nimellä),
+   0 virhettä. Ajastimella `PERMIT_FEED_ENABLED=true`; ajo joka aamu 05:15 UTC. Tarkista ensimmäisen ajon loki
+   (`permit_feed`) ja kohteet `/admin/catalogue`-sivulta (lähde `lupapiste`).
 
 0. **Aja `flask system-check`** Renderin Shellissä (tai avaa `/admin/system`): se kertoo kohdat 1–5 kerralla.
    Hinta on päätetty: kaikki 149 €/kk + alv (`app/billing/plans.py`).
