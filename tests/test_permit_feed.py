@@ -312,3 +312,78 @@ def test_cli_dry_run_imports_nothing(app, fake_network):
     assert out.exit_code == 0, out.output
     assert "taloyhtiökohteita 2" in out.output and "Kuiva-ajo" in out.output
     assert Listing.query.count() == 0
+
+
+# --------------------------------------------------------------------------- naming from the register
+
+
+def _registry_company(name, street, town, business_id):
+    from app.registry.models import RegistryHousingCompany
+
+    company = RegistryHousingCompany(name=name, street=street, municipality=town, business_id=business_id)
+    db.session.add(company)
+    db.session.commit()
+    return company
+
+
+def test_street_parts_read_ranges_and_staircases():
+    assert pf._street_parts("Arvelantie 6-8") == ("arvelantie", 6, 8, "")
+    assert pf._street_parts("MARJANIEMENTIE 66 B") == ("marjaniementie", 66, 66, "b")
+    assert pf._street_parts("Kaivokatu 21 talo 2") == ("kaivokatu", 21, 21, "")
+    assert pf._street_parts("Markontie 2a") == ("markontie", 2, 2, "a")
+    assert pf._street_parts("Toinen linja 13") == ("toinenlinja", 13, 13, "")
+    assert pf._street_parts("Kirkkokatu") is None
+
+
+def test_register_names_a_company_by_its_registered_address(app):
+    _registry_company("Asunto Oy Sisarukset", "Sisaruskuja 8", "Alavus", "1111111-1")
+    _registry_company("Asunto Oy Pekura", "Arvelantie 6-8", "Eurajoki", "2222222-2")
+    # a property manager's office: several companies share the address
+    _registry_company("Asunto Oy Raetie 10", "Wärtsilänkatu 61 B", "Järvenpää", "3333333-3")
+    _registry_company("Asunto Oy Raetie 17", "Wärtsilänkatu 61 B", "Järvenpää", "4444444-4")
+    # registered at a manager's office, the name tells the real address
+    _registry_company("Asunto Oy Metsäkummuntie 10", "Puijonkatu 13", "Kuopio", "5555555-5")
+    _registry_company("Asunto Oy Tampereen Kotikulma", "Rantatie 3", "Nokia", "6666666-6")
+
+    def name(address, town):
+        found = pf.registry_company_for_address(address, town)
+        return found and found["name"]
+
+    assert name("Sisaruskuja 8", "Alavus") == "Asunto Oy Sisarukset"
+    assert pf.registry_company_for_address("Sisaruskuja 8", "Alavus")["business_id"] == "1111111-1"
+    assert name("Arvelantie 6", "Eurajoki") == "Asunto Oy Pekura"
+    assert name("Sisaruskuja 8", "Kuopio") is None  # another municipality
+    assert name("Sisaruskuja 10", "Alavus") is None
+    assert name("Wärtsilänkatu 61", "Järvenpää") is None
+    assert name("Puijonkatu 13", "Kuopio") is None
+    assert name("Rantatie 3", "Nokia") is None  # the name places it in Tampere
+
+
+def test_register_names_a_company_by_the_ryhti_building(app):
+    from app.registry.models import RegistryBuilding
+
+    company = _registry_company("Asunto Oy Kotirinne", "Isännöitsijäntie 1", "Kuopio", "7777777-7")
+    db.session.add(
+        RegistryBuilding(building_key="b1", building_id="103456789A", building_type="Kerrostalo", housing_company_id=company.id)
+    )
+    db.session.commit()
+    assert pf.registry_company_for_building("103456789A") == {"name": "Asunto Oy Kotirinne", "business_id": "7777777-7"}
+    assert pf.registry_company_for_building("999") is None
+    assert pf.registry_company_for_building(None) is None
+
+
+def test_daily_run_names_earlier_targets_when_the_register_learns_them(app, fake_network):
+    pf.run_permit_feed(municipalities=["091"])
+    facade = Listing.query.filter_by(source=pf.PERMIT_SOURCE, external_id="LP-091-2026-00002_bbb").one()
+    assert facade.taloyhtio is None
+
+    # nothing new in the feed, and the register does not know the address yet
+    assert pf.run_permit_feed(municipalities=["091"])["renamed"] == 0
+
+    _registry_company("Asunto Oy Kirstinhovi", "Kirstinkatu 4", "Helsinki", "8888888-8")
+    result = pf.run_permit_feed(municipalities=["091"])
+    assert result["renamed"] == 1 and result["import"] is None
+    db.session.refresh(facade)
+    assert facade.taloyhtio == "Asunto Oy Kirstinhovi" and facade.ytunnus == "8888888-8"
+    assert facade.company_name_key  # grouped under the named taloyhtiö from now on
+    assert pf.run_permit_feed(municipalities=["091"])["renamed"] == 0

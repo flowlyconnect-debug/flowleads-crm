@@ -283,6 +283,8 @@ def register_cli(app):
                 f"Tuotu: uusia {i['created']}, päivitetty {i['updated']}, analysoitu {i['analysed']}, "
                 f"Analyzerille {i['queued']}, osumia {i['matches']}, virheitä {len(i['errors'])}."
             )
+        if not dry_run:
+            click.echo(f"Aiempia nimettömiä lupakohteita nimetty: {result['renamed']}.")
 
     @app.cli.command("registry-sync")
     @click.option(
