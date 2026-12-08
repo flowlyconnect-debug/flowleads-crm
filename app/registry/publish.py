@@ -46,13 +46,29 @@ def _regions() -> dict[str, str]:
     return {fold(name): region for region, names in MUNICIPALITIES_BY_REGION.items() for name in names}
 
 
-def desired_listing(building: RegistryBuilding, company: RegistryHousingCompany | None, signals, regions, *, unlinked_ok: bool) -> dict | None:
+def publish_kinds() -> set[str]:
+    raw = current_app.config.get("REGISTRY_PUBLISH_KINDS", "permit,heating,age") or ""
+    return {kind.strip().lower() for kind in raw.split(",") if kind.strip()}
+
+
+def desired_listing(
+    building: RegistryBuilding,
+    company: RegistryHousingCompany | None,
+    signals,
+    regions,
+    *,
+    unlinked_ok: bool,
+    kinds: set[str] | None = None,
+    unlinked_permits: bool = True,
+) -> dict | None:
     """What the building's listing should hold, or None (no listing)."""
     region = regions.get(fold(building.municipality))
     if not region or not building.address:
         return None
+    if kinds is not None:
+        signals = [s for s in signals if s.kind in kinds]
     if company is None and not unlinked_ok:
-        signals = [s for s in signals if s.kind == "permit"]
+        signals = [s for s in signals if s.kind == "permit"] if unlinked_permits else []
     if not signals:
         return None
     renovations = sorted(
@@ -121,6 +137,8 @@ def publish_targets(*, now: datetime | None = None) -> dict:
     now = now or _now()
     regions = _regions()
     unlinked_ok = bool(current_app.config.get("REGISTRY_PUBLISH_UNLINKED"))
+    kinds = publish_kinds()
+    unlinked_permits = bool(current_app.config.get("REGISTRY_PUBLISH_UNLINKED_PERMITS", True))
     counts = {"created": 0, "updated": 0, "retired": 0, "unchanged": 0}
     published: set[str] = set()
     last_id = 0
@@ -144,7 +162,13 @@ def publish_targets(*, now: datetime | None = None) -> dict:
         for building in buildings:
             listing = existing.get(building.building_key)
             fields = desired_listing(
-                building, building.housing_company, signals.get(building.id, []), regions, unlinked_ok=unlinked_ok
+                building,
+                building.housing_company,
+                signals.get(building.id, []),
+                regions,
+                unlinked_ok=unlinked_ok,
+                kinds=kinds,
+                unlinked_permits=unlinked_permits,
             )
             if fields is None:
                 if listing is not None and listing.is_active:

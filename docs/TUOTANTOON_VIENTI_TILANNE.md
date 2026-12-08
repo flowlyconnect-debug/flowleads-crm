@@ -583,6 +583,19 @@ audit-lokissa), vaikka ajastimen loki sanoo "executed successfully". Ks. Seuraav
   ehtii Turkuun, Tampereelle, Vantaalle ja Ouluun (~700 nimetöntä kohdetta). Pois päältä: `LISTING_NAMING_ENABLED=false`.
   Käsin: `flask name-listings --dry-run`.
 
+## Tehty 8.12.2026 (3): rekisterin luvat ja öljylämmitys ennustekohteiksi
+
+- Rekisterin täyttyminen nopeammaksi ajastimen asetuksilla: `REGISTRY_ADDRESS_BATCH_LIMIT=20000` (oli 5 000
+  osoitetta yössä) ja `REGISTRY_PRH_LOCATIONS_PER_RUN=80` (oli 25 kuntaa). Yöajo arviolta noin tunti, valmis ennen
+  02:00 UTC varmuuskopiota.
+- Uudet asetukset (`app/registry/publish.py`): `REGISTRY_PUBLISH_KINDS` (oletus `permit,heating,age`) ja
+  `REGISTRY_PUBLISH_UNLINKED_PERMITS` (oletus `true`). Tuotannossa `permit,heating` ja `false`: julkaistaan
+  muutoslupa vain rakennukselle, jonka taloyhtiö tunnetaan, ja öljylämmitteiset talot "tarve"-vaiheen ennusteina.
+  Ikäarviot (~90 000 rakennusta) jäävät pois. `REGISTRY_TARGETS_PUBLISH=true`, julkaisu ajetaan yöllä
+  rekisterisynkan lopussa (23:40 UTC).
+- Asiakas näkee ennusteet vain, jos superadmin on kytkenyt sille moduulin `registry_targets` (`/admin/customers`).
+  Ryhti kertoo luvasta vain "muu muutostyö", joten lupaennusteet osuvat vain profiileihin, joissa on "Muu remontti".
+
 ## Seuraavaksi
 
 Käyttäjän tehtävät (vaativat tilejä ja avaimia):
