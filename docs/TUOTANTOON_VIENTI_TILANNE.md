@@ -575,6 +575,14 @@ audit-lokissa), vaikka ajastimen loki sanoo "executed successfully". Ks. Seuraav
   on 8.12. aakkosissa L:ssä (~40 kuntaa yössä), joten Tampere, Porvoo, Vantaa ym. täyttyvät muutamassa yössä.
   Arvio heti: 10 → noin 17 nimettyä.
 
+## Tehty 8.12.2026 (2): koko katalogin automaattinen nimeäminen
+
+- Sama rekisterilogiikka koskee nyt kaikkia lähteitä (`app/listings/naming.py`): 3 140 tuodulla kohteella oli vain
+  osoite, ja 3 051 niistä odotti asiakkaiden Kohteet-sivuilla. Ajastimen työ `listing_naming` ajetaan joka aamu
+  05:45 UTC ja 5 min jokaisen uudelleenkäynnistyksen jälkeen. Karkea arvio heti: noin 110 nimeä; lisää kun PRH-synkka
+  ehtii Turkuun, Tampereelle, Vantaalle ja Ouluun (~700 nimetöntä kohdetta). Pois päältä: `LISTING_NAMING_ENABLED=false`.
+  Käsin: `flask name-listings --dry-run`.
+
 ## Seuraavaksi
 
 Käyttäjän tehtävät (vaativat tilejä ja avaimia):

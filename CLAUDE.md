@@ -154,6 +154,11 @@ Full design: `docs/ARKKITEHTUURI_KOHDEKATALOGI.md`. In short:
   kept from the PDF. Scheduler job `permit_feed_import` only with `PERMIT_FEED_ENABLED=true`
   (`PERMIT_FEED_ORGANIZATIONS`, default all); by hand `flask import-permits [--kunta 091] [--dry-run]`.
   Tests: `tests/test_permit_feed.py` (network faked).
+- **Naming address-only targets** (`app/listings/naming.py`): scheduler job `listing_naming` (daily 05:45 UTC and 5 min
+  after a restart; `LISTING_NAMING_ENABLED`, default on) gives active nameless listings (any source except `ryhti`)
+  the shared taloyhtiö's name, else the one register company (`app/registry`) at that address in that municipality.
+  Office addresses (several companies) and names placing the company elsewhere are skipped; only `taloyhtio` and
+  `ytunnus` are set. By hand: `flask name-listings [--source import] [--dry-run]`.
 - n8n ↔ CRM API: `/api/v1/n8n/listings/*` (`app/listings/routes.py`), auth header `X-N8N-Secret`.
 - n8n workflows: `n8n/workflows/flowleads-{crawler,analyzer,enricher}.json`. They are **generated**:
   edit `n8n/tools/build_catalogue_workflows.py` and run
