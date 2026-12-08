@@ -115,6 +115,8 @@ class Config:
     # "all" or a comma list of kuntanumerot (e.g. "091,837").
     PERMIT_FEED_ENABLED = os.environ.get("PERMIT_FEED_ENABLED", "false").lower() in ("1", "true", "yes")
     PERMIT_FEED_ORGANIZATIONS = os.environ.get("PERMIT_FEED_ORGANIZATIONS", "all")
+    # daily: name address-only catalogue targets from the register (app/listings/naming.py)
+    LISTING_NAMING_ENABLED = os.environ.get("LISTING_NAMING_ENABLED", "true").lower() in ("1", "true", "yes")
     LISTING_CRAWL_REGIONS = os.environ.get("LISTING_CRAWL_REGIONS", "all")
     LISTING_INCREMENTAL_MAX_PAGES = int(os.environ.get("LISTING_INCREMENTAL_MAX_PAGES", "10"))
     LISTING_FULL_PAGES_PER_RUN = int(os.environ.get("LISTING_FULL_PAGES_PER_RUN", "30"))

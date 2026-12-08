@@ -41,8 +41,15 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 
-from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
+
+from app.listings.naming import (  # noqa: F401  (re-exported for tests)
+    _named,
+    _street_parts,
+    name_unnamed_listings,
+    registry_company_for_address,
+    registry_company_for_building,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -513,90 +520,8 @@ def find_housing_company(address: str, municipality: str) -> dict | None:
     return unplaced[0] if len(candidates) == 1 and unplaced else None
 
 
-# --------------------------------------------------------------------------- registry
-#
-# The PRH API is searched by name only, so it finds "As Oy Sisaruskuja 8" but
-# not "Asunto Oy Sisarukset" registered at Sisaruskuja 8. The local register
-# (app/registry: PRH housing companies with their street addresses, Ryhti
-# buildings linked to companies) fills in, and grows every night.
-
-# address registered for more companies than this is a property manager's office
-_OFFICE_COMPANIES = 1
-
-
-def _street_parts(text: str | None) -> tuple[str, int, int, str] | None:
-    """'Arvelantie 6-8' -> ('arvelantie', 6, 8, ''); 'MARJANIEMENTIE 66 B' ->
-    ('marjaniementie', 66, 66, 'b'); 'Kaivokatu 21 talo 2' -> ('kaivokatu', 21, 21, '')."""
-    from app.listings.housing import fold
-
-    match = re.match(r"\s*(.*?[^\d\s])\s+(\d+)(?:\s*-\s*(\d+))?(?:\s*([a-zåäö])(?![a-zåäö]))?", text or "", re.I)
-    if not match:
-        return None
-    street = fold(match.group(1)).replace(" ", "")
-    low = int(match.group(2))
-    high = int(match.group(3) or low)
-    if not low <= high <= low + 20:
-        high = low
-    return street, low, high, (match.group(4) or "").lower()
-
-
-def _named(name: str | None, business_id: str | None) -> dict | None:
-    return {"name": name, "business_id": business_id} if name and business_id else None
-
-
-def registry_company_for_building(building_id: str | None) -> dict | None:
-    """The housing company the register has linked to this Ryhti building."""
-    from app.registry.models import RegistryBuilding, RegistryHousingCompany
-
-    if not building_id:
-        return None
-    company = (
-        RegistryHousingCompany.query.join(
-            RegistryBuilding, RegistryBuilding.housing_company_id == RegistryHousingCompany.id
-        )
-        .filter(RegistryBuilding.building_id == building_id)
-        .first()
-    )
-    return _named(company.name, company.business_id) if company else None
-
-
-def registry_company_for_address(address: str | None, town: str | None) -> dict | None:
-    """The one housing company registered at this street address in this
-    municipality (PRH visiting address). An address shared by several
-    companies is a property manager's office and names nobody; so does a
-    company whose name places it in another town or at another address."""
-    from app.listings.housing import fold
-    from app.listings.identity import address_key
-    from app.registry.models import RegistryHousingCompany
-    from app.registry.sync import name_address_keys, name_town
-
-    parts = _street_parts(address)
-    if not parts or not town:
-        return None
-    street, low, high, letter = parts
-    prefix = re.match(r"\s*(\S+)", address).group(1)
-    rows = RegistryHousingCompany.query.filter(
-        func.lower(RegistryHousingCompany.municipality) == town.strip().lower(),
-        RegistryHousingCompany.street.ilike(f"{prefix}%"),
-    ).all()
-    at_address = []
-    for company in rows:
-        theirs = _street_parts(company.street)
-        if not theirs or theirs[0] != street or theirs[2] < low or theirs[1] > high:
-            continue
-        at_address.append((company, theirs[3]))
-    if len(at_address) != _OFFICE_COMPANIES:
-        return None
-    company, their_letter = at_address[0]
-    if letter and their_letter and letter != their_letter:
-        return None
-    placed = name_town(company.name)
-    if placed and placed != fold(town):
-        return None
-    named_keys = name_address_keys(company.name)
-    if named_keys and not any(address_key(street, n) in named_keys for n in range(low, high + 1)):
-        return None
-    return _named(company.name, company.business_id)
+# --------------------------------------------------------------------------- naming
+# The register lookups live in app/listings/naming.py (shared by every source).
 
 
 def name_housing_company(bulletin: dict, building: dict) -> dict | None:
@@ -612,39 +537,6 @@ def name_housing_company(bulletin: dict, building: dict) -> dict | None:
     except SQLAlchemyError:
         logger.warning("Register lookup failed for %s", bulletin["address"], exc_info=True)
         return None
-
-
-def name_unnamed_listings(*, log=logger.info) -> int:
-    """Daily: name earlier permit targets the register did not know yet (it
-    fills up every night). Only the name and Y-tunnus are set; the shared
-    taloyhtiö (housing_registry.resolve_listings) and contacts follow from them."""
-    from app.extensions import db
-    from app.listings.housing import reconcile_company_key
-    from app.listings.models import HousingCompany, Listing
-
-    named = 0
-    unnamed = Listing.query.filter(
-        Listing.source == PERMIT_SOURCE, Listing.is_active.is_(True), Listing.taloyhtio.is_(None)
-    ).all()
-    for listing in unnamed:
-        # the shared taloyhtiö the listing was resolved to may know the name already
-        housing = db.session.get(HousingCompany, listing.housing_id) if listing.housing_id else None
-        company = (
-            {"name": housing.name, "business_id": housing.business_id}
-            if housing is not None and housing.name
-            else registry_company_for_address(listing.osoite, listing.kaupunki)
-        )
-        if not company:
-            continue
-        listing.taloyhtio = company["name"][:255]
-        listing.ytunnus = listing.ytunnus or company["business_id"]
-        db.session.flush()
-        reconcile_company_key(listing)
-        named += 1
-    db.session.commit()
-    if named:
-        log(f"Lupakohteita nimetty rekisterin avulla: {named}/{len(unnamed)}.")
-    return named
 
 
 # --------------------------------------------------------------------------- rows
@@ -778,5 +670,5 @@ def run_permit_feed(*, municipalities: list[str] | None = None, dry_run: bool = 
                 totals[key] = totals[key] + value
         result["import"] = totals
     # earlier targets the register did not know yet
-    result["renamed"] = name_unnamed_listings(log=log)
+    result["renamed"] = name_unnamed_listings(sources=[PERMIT_SOURCE], log=log)["named"]
     return result

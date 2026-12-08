@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timedelta, timezone
 
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -483,6 +484,20 @@ def register_scheduler_jobs(scheduler: BlockingScheduler, app) -> None:
                 db.session.rollback()
                 logger.exception("Permit feed import failed")
 
+    def run_listing_naming():
+        """Address-only catalogue targets get the housing company's name from
+        the register (LISTING_NAMING_ENABLED, app/listings/naming.py)."""
+        with app.app_context():
+            from app.extensions import db
+            from app.listings.naming import name_unnamed_listings
+
+            try:
+                result = name_unnamed_listings()
+                logger.info("Listing naming: %s of %s nameless target(s) named", result["named"], result["checked"])
+            except Exception:
+                db.session.rollback()
+                logger.exception("Listing naming failed")
+
     def run_reap_stuck_search_jobs():
         with app.app_context():
             from app.extensions import db
@@ -713,6 +728,16 @@ def register_scheduler_jobs(scheduler: BlockingScheduler, app) -> None:
             run_permit_feed_import,
             CronTrigger(hour=5, minute=15, timezone="UTC"),
             id="permit_feed_import",
+            replace_existing=True,
+        )
+    if app.config.get("LISTING_NAMING_ENABLED"):
+        # after the night's register sync and the permit feed; also soon after a
+        # (re)start, so a deploy takes effect without waiting for the morning
+        scheduler.add_job(
+            run_listing_naming,
+            CronTrigger(hour=5, minute=45, timezone="UTC"),
+            id="listing_naming",
+            next_run_time=datetime.now(timezone.utc) + timedelta(minutes=5),
             replace_existing=True,
         )
 

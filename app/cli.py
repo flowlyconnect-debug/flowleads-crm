@@ -254,6 +254,21 @@ def register_cli(app):
         if not yes:
             click.echo("Aja uudelleen valitsimella --yes poistaaksesi pysyvästi.")
 
+    @app.cli.command("name-listings")
+    @click.option("--source", "sources", multiple=True, help="Only this source, e.g. import or lupapiste (repeatable).")
+    @click.option("--dry-run", is_flag=True, help="Show what would be named, change nothing.")
+    @with_appcontext
+    def name_listings_cmd(sources, dry_run):
+        """Name address-only catalogue targets from the register (app/listings/naming.py)."""
+        from app.listings.naming import name_unnamed_listings
+
+        result = name_unnamed_listings(sources=list(sources) or None, dry_run=dry_run, log=click.echo)
+        click.echo(f"Nimettömiä aktiivisia kohteita {result['checked']}, nimettävissä {result['named']}.")
+        for example in result["examples"]:
+            click.echo(f"  {example}")
+        if dry_run:
+            click.echo("Kuiva-ajo, mitään ei muutettu.")
+
     @app.cli.command("import-permits")
     @click.option("--kunta", "municipalities", multiple=True, help="Kuntanumero, e.g. 091 (repeatable). Default: all.")
     @click.option("--dry-run", is_flag=True, help="Fetch and show the rows, import nothing.")
