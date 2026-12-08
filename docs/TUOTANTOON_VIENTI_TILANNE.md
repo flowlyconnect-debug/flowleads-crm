@@ -573,16 +573,14 @@ Käyttäjän tehtävät (vaativat tilejä ja avaimia):
    kalenteriavaimet on asetettu, `GOOGLE_REDIRECT_URI` / `MICROSOFT_REDIRECT_URI` sekä OAuth-sovellusten
    osoitteet. Tuo n8n Cloudiin uudelleen generoidut työnkulut (CRM-osoite on nyt uusi domain). Vanha
    https://flowleads-crm-zv0a.onrender.com toimii yhä, joten mikään ei ole rikki ennen vaihtoa.
-1. **Varmuuskopiot (kiireellinen).** S3-yhteensopiva bucket (esim. Cloudflare R2 tai Backblaze B2) ja `BACKUP_S3_*`-muuttujat:
-   kirjoitusavain vain ajastimelle, lukuavain webille (ks. `render.yaml`). Syy selvisi 3.12.: `BACKUP_S3_BUCKET` puuttuu,
-   joten jokainen yöajo epäonnistuu. Sen jälkeen testikopio ja palautuskoe. Siihen asti ainoa kopio on Renderin oma
-   Postgres-palautus (Recovery).
-2. **Redis.** Renderissä ei ole Key Value -instanssia; rate limit on muistissa ja per worker. Luo instanssi ja
-   aseta `REDIS_URL` web-palveluun (ajastin perii sen).
-3. **Ympäristömuuttujien tarkistus** Renderin dashboardista: `APP_BASE_URL`, Mailgun-avaimet ja
-   `MAILGUN_WEBHOOK_SIGNING_KEY`, `N8N_MASTER_SECRET`, `CALENDAR_ENCRYPTION_KEY`, `WEBHOOK_ENCRYPTION_KEY`,
-   `OPENAI_API_KEY`, `SENTRY_DSN`.
-4. **Sähköposti.** `email_logs` on tyhjä eikä millään organisaatiolla ole Mailgun-domainia. Aja
+1. (Tehty, tarkistettu 8.12.) **Varmuuskopiot** toimivat: `BACKUP_S3_*` asetettu (kirjoitusavain ajastimella,
+   lukuavain webillä), ja `audit_logs` näyttää `backup_created` joka yö 5.12. alkaen (pg_dump). Palautuskoe on
+   vielä tekemättä.
+2. (Tehty, tarkistettu 8.12.) **Redis:** `REDIS_URL` on asetettu webille ja ajastimelle.
+3. **Ympäristömuuttujat** (tarkistettu 8.12. nimien osalta): Mailgun-avaimet, `MAILGUN_WEBHOOK_SIGNING_KEY`,
+   `N8N_MASTER_SECRET`, `CALENDAR_ENCRYPTION_KEY` ja `WEBHOOK_ENCRYPTION_KEY` löytyvät webiltä. `OPENAI_API_KEY` ja
+   `SENTRY_DSN` eivät näy palvelun omissa muuttujissa (voivat tulla ympäristöryhmästä): tarkista dashboardista.
+4. **Sähköposti.** Mailgun-muuttujat on asetettu, mutta `email_logs` on yhä tyhjä (8.12.). Aja
    `flask send-test-email` ja testaa kutsu- ja salasananpalautusviestit.
 5. **Renderin health check** käyttöön: blueprint-synkka tai polku käsin palvelun asetuksiin.
 5b. (Tehty 8.12.) **Lupakuulutukset päällä.** Tuotannon kuiva-ajo: 128 syötettä, 67 taloyhtiökohdetta (10 nimellä),
