@@ -563,6 +563,18 @@ audit-lokissa), vaikka ajastimen loki sanoo "executed successfully". Ks. Seuraav
 - **Sähköpostipohja ja soittorunko poistettu kokonaan** (`app/leads/playbook.py`): asiakkaat kirjoittavat
   omat myyntitekstinsä. PR 52:n remonttiaiheiset myyntitekstit jätettiin pois.
 
+## Tehty 8.12.2026: lupakohteiden automaattinen nimeäminen
+
+- Ensimmäinen oikea ajo 8.12.: 67 kohdetta, 176 osumaa. Vain 10 sai taloyhtiön nimen, koska PRH:n rajapinta
+  haetaan vain nimellä ("As Oy Sisaruskuja 8" löytyy, "Asunto Oy Sisarukset" osoitteessa Sisaruskuja 8 ei).
+- Nyt nimi haetaan automaattisesti myös paikallisesta rekisteristä (`app/registry`): ensin rakennustunnuksella
+  rekisterin rakennus→taloyhtiö-linkistä, sitten taloyhtiöstä, jonka PRH-osoite on täsmälleen tämä osoite samassa
+  kunnassa. Osoite, jolla on monta yhtiötä (isännöintitoimisto), ei nimeä ketään, eikä yhtiö, jonka nimi kertoo
+  toisen kaupungin tai osoitteen.
+- Jokainen päivittäinen ajo nimeää myös aiemmat nimettömät lupakohteet, kun rekisteri oppii ne. PRH-synkka
+  on 8.12. aakkosissa L:ssä (~40 kuntaa yössä), joten Tampere, Porvoo, Vantaa ym. täyttyvät muutamassa yössä.
+  Arvio heti: 10 → noin 17 nimettyä.
+
 ## Seuraavaksi
 
 Käyttäjän tehtävät (vaativat tilejä ja avaimia):

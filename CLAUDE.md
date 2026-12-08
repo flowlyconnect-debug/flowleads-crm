@@ -149,7 +149,8 @@ Full design: `docs/ARKKITEHTUURI_KOHDEKATALOGI.md`. In short:
   permits from SYKE Ryhti + PRH housing-company lookup by street address.
 - **Permit bulletins** (`app/listings/permit_feed.py`): Lupapiste's public RSS of building-permit decisions
   (~130 municipalities) -> Ryhti building check (only kerros-/rivitalot) -> decision PDF "Toimenpide" /
-  "Lisäselvitykset" -> keyword types -> PRH name -> `import_listings(source="lupapiste")`. No personal data is
+  "Lisäselvitykset" -> keyword types -> taloyhtiö name (PRH by name, else the local `app/registry`: linked Ryhti
+  building or the one company registered at the address; each daily run also names earlier unnamed targets) -> `import_listings(source="lupapiste")`. No personal data is
   kept from the PDF. Scheduler job `permit_feed_import` only with `PERMIT_FEED_ENABLED=true`
   (`PERMIT_FEED_ORGANIZATIONS`, default all); by hand `flask import-permits [--kunta 091] [--dry-run]`.
   Tests: `tests/test_permit_feed.py` (network faked).

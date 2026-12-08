@@ -471,11 +471,13 @@ def register_scheduler_jobs(scheduler: BlockingScheduler, app) -> None:
                 result = run_permit_feed()
                 stats, imported = result["stats"], result["import"] or {}
                 logger.info(
-                    "Permit feed: %s bulletin(s), %s new housing-company target(s), %s created, %s match(es)",
+                    "Permit feed: %s bulletin(s), %s new housing-company target(s), %s created, %s match(es), "
+                    "%s earlier target(s) named",
                     stats["bulletins"],
                     stats["rows"],
                     imported.get("created", 0),
                     imported.get("matches", 0),
+                    result.get("renamed", 0),
                 )
             except Exception:
                 db.session.rollback()
