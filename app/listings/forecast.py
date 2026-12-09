@@ -42,6 +42,7 @@ OTHER = "Muu remontti"
 PERMIT_TYPES = {
     "Putkiremontti",
     "Julkisivuremontti",
+    "Ikkuna- ja oviremontti",
     "Katto- ja vesikattoremontti",
     "Lämmitysjärjestelmän remontti",
     "Yläpohjan lisäeristys",
@@ -55,7 +56,8 @@ _INTERVALS.setdefault("Yläpohjan lisäeristys", 30)
 # folded word stems that name a renovation type in free text
 TYPE_WORDS = {
     "Putkiremontti": ("putk", "linjasaneera", "viemar", "kayttovesi", "vesijohto", "lvi saneera"),
-    "Julkisivuremontti": ("julkisivu", "parveke", "ikkun"),
+    "Julkisivuremontti": ("julkisivu", "parveke"),
+    "Ikkuna- ja oviremontti": ("ikkun", "ulko-ov", "ulkoov", "parvekeov"),
     "Katto- ja vesikattoremontti": ("vesikatto", "katto"),
     "Sähkö- ja tietoliikennejärjestelmät": ("sahko", "nousujohto"),
     "Lämmitysjärjestelmän remontti": ("lammity", "lammonjako", "maalamp", "kaukolamp", "patteri"),

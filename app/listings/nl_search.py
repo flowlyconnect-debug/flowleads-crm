@@ -24,7 +24,9 @@ MAX_QUERY_LENGTH = 300
 # renovation type -> folded word stems that mean it
 RENOVATION_WORDS: dict[str, tuple[str, ...]] = {
     "Putkiremontti": ("putki", "putke", "linjasaneera", "linjasaneeraus", "viemari", "vesijohto", "sukitu", "putkisto"),
-    "Julkisivuremontti": ("julkisivu", "ikkuna", "parveke", "parvekk", "rappau", "saumau"),
+    # before Julkisivuremontti: "ikkunat" means this type, not the facade
+    "Ikkuna- ja oviremontti": ("ikkun", "ulko-ov", "ulkoov", "parvekeov", "porrashuoneen ov", "oviremont", "ovien", "ovet", "ovia"),
+    "Julkisivuremontti": ("julkisivu", "parveke", "parvekk", "rappau", "saumau"),
     "Katto- ja vesikattoremontti": ("katto", "katot", "katon", "vesikatto", "ylapohja", "kattoremont"),
     "Lukkoremontti / kulunvalvonta": ("lukko", "lukot", "lukkoj", "lukitu", "kulunvalvon", "iloq", "sarjoitu", "avainjarjest"),
     "Sähkö- ja tietoliikennejärjestelmät": ("sahkoremont", "sahkojarjest", "sahkoverk", "sahkosaneera", "sahkot", "valokuitu", "tietoliikent", "antenni", "nousujohto"),

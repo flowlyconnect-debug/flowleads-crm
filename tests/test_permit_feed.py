@@ -254,7 +254,7 @@ def test_run_imports_housing_company_targets_and_skips_known_ones(app, fake_netw
     assert renovation.remonttityyppi == "Putkiremontti" and renovation.timing_year == 2027  # decided in October -> next year
 
     facade = Listing.query.filter_by(source=pf.PERMIT_SOURCE, external_id="LP-091-2026-00002_bbb").one()
-    assert [r.remonttityyppi for r in ListingRenovation.query.filter_by(listing_id=facade.id)] == ["Julkisivuremontti"]
+    assert {r.remonttityyppi for r in ListingRenovation.query.filter_by(listing_id=facade.id)} == {"Julkisivuremontti", "Ikkuna- ja oviremontti"}
 
     # the pipe renovation waits on the customer's Kohteet page; no lead is created
     match = ListingMatch.query.filter_by(profile_id=profile.id, listing_id=pipe.id).one()
