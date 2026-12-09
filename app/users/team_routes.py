@@ -23,14 +23,19 @@ def _resolve_organization_id():
 
 def _flash_invite_result(delivery, success_message: str, *, created: bool = True) -> None:
     if delivery and not delivery.get("sent"):
-        from app.admin.routes import fi_email_error
-
-        reason = fi_email_error(delivery.get("error"))
+        # The customer's admin reads this: plain words, no setting names
+        # (fi_email_error() names them for the FlowLeads operator).
+        error = delivery.get("error")
+        if error == "sending_disabled":
+            reason = "sähköpostin lähetys ei ole käytössä"
+        elif error == "invalid_email":
+            reason = "sähköpostiosoite ei kelpaa"
+        else:
+            reason = "sähköpostipalvelu ei toiminut"
         flash(
             ("Käyttäjä on luotu, mutta kutsusähköpostia" if created else "Kirjautumislinkkiä")
-            + " ei voitu lähettää"
-            + (f" ({reason})" if reason else "")
-            + ". Välitä hänelle tämä salasanan asetuslinkki (voimassa 7 päivää): "
+            + f" ei voitu lähettää: {reason}."
+            + " Välitä hänelle tämä salasanan asetuslinkki (voimassa 7 päivää): "
             + f"{delivery.get('url')}",
             "warning",
         )

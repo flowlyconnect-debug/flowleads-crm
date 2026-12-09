@@ -696,4 +696,6 @@ def test_undefined_lead_stage_url_returns_flask_404_not_route_match(app, client)
     assert response.status_code == 404
     payload = response.get_json()
     assert payload["success"] is False
-    assert payload["error"]["message"] == "The requested resource was not found."
+    assert payload["error"]["code"] == "not_found"
+    # UI routes answer in Finnish; only /api/v1/ keeps the English text.
+    assert payload["error"]["message"] == "Haettua kohdetta ei löytynyt."
