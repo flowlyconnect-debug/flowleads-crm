@@ -525,6 +525,12 @@ audit-lokissa), vaikka ajastimen loki sanoo "executed successfully". Ks. Seuraav
   "parvekeov" antavat tämän tyypin (julkisivukorjaus + ikkunat = molemmat).
 - Korjattu samalla: vesikaluste- ja patterisanoissa oli ``:n tilalla backspace-merkkejä, joten "hanat" ja
   "patterit" eivät tunnistuneet tekstistä.
+- **Kohteet-haku ("Kerro mitä etsit", `app/listings/nl_search.py`)** ymmärtää arkikieltä: remppa, lvi-saneeraus,
+  maalämmön/kaukolämmön taivutukset, yhdyssanat (betonijulkisivut, ilmalämpöpumput), hissit/pihat/salaojat
+  (= Muu remontti), talon koko ("yli 20 asuntoa", "isot taloyhtiöt"), pääkaupunkiseutu = Uusimaa, luhtitalo/rt/ok-talo,
+  "heti", "kahden vuoden sisällä", "2027-2028", lajittelut "isoimmat"/"aikaisimmat". Tarkin osuma voittaa
+  ("yläpohjan lisäeristys" ei ole enää kattoremontti). Taloyhtiön nimi ("As Oy ...") ja katuosoite haetaan
+  sellaisenaan ("Lukkotie 3" ei ole lukkoremontti). Toinen remonttityyppi näytetään "Ei tunnistettu" -rivillä.
 - Analyzer-kehote erottaa ikkunat/ovet julkisivusta: vaatii `n8n/workflows/flowleads-analyzer.json`:n
   uudelleentuonnin. Asiakkaan profiiliin valitaan "Ikkuna- ja oviremontti". Testit: `tests/test_window_door_types.py`.
 
