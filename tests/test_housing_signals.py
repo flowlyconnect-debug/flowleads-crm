@@ -4,6 +4,7 @@ the target score and the signal timeline on the housing-company card."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 from app.core.permissions import TWO_FA_SESSION_KEY
 from app.extensions import db
@@ -293,3 +294,12 @@ def test_pages_show_score_and_signals(client, app):
     assert "Sopivimmat ensin" in page and "Sopivuus" in page
     card = client.get(f"/housing-companies/{listing_id}").get_data(as_text=True)
     assert "Kohteen pisteet" in card and "Signaalit aikajanalla" in card and "Myynti-ilmoitus löytyi" in card and "oikotie" not in card.lower()
+
+
+def test_refresh_scores_without_org_goes_one_organization_at_a_time(app):
+    with app.app_context():
+        org, _, _ = _org("refresh-all")
+        _listing(1, renovations=((PIPE, 80, "2030"),))
+        with mock.patch.object(housing, "_refresh_org_scores", wraps=housing._refresh_org_scores) as per_org:
+            housing.refresh_scores()
+        assert org.id in [call.args[0] for call in per_org.call_args_list]
