@@ -21,54 +21,125 @@ from app.search.constants import FINNISH_REGIONS
 logger = logging.getLogger(__name__)
 MAX_QUERY_LENGTH = 300
 
-# renovation type -> folded word stems that mean it
+# renovation type -> folded word stems that mean it. A plain stem matches the
+# start of a word ("putki" ~ "putkiremontit"); "=word" only the whole word
+# ("=ovi", not "ovipuhelin"); "~stem" also inside a compound
+# ("~julkisivu" ~ "betonijulkisivut"); a stem with a space is a phrase in the
+# text. When several match, the longest stem wins, phrases first, so
+# "yläpohjan lisäeristys" is the insulation type, not the roof.
 RENOVATION_WORDS: dict[str, tuple[str, ...]] = {
-    "Putkiremontti": ("putki", "putke", "linjasaneera", "linjasaneeraus", "viemari", "vesijohto", "sukitu", "putkisto"),
-    "Julkisivuremontti": ("julkisivu", "ikkuna", "parveke", "parvekk", "rappau", "saumau"),
-    "Katto- ja vesikattoremontti": ("katto", "katot", "katon", "vesikatto", "ylapohja", "kattoremont"),
-    "Lukkoremontti / kulunvalvonta": ("lukko", "lukot", "lukkoj", "lukitu", "kulunvalvon", "iloq", "sarjoitu", "avainjarjest"),
-    "Sähkö- ja tietoliikennejärjestelmät": ("sahkoremont", "sahkojarjest", "sahkoverk", "sahkosaneera", "sahkot", "valokuitu", "tietoliikent", "antenni", "nousujohto"),
-    "Lämmitystaparemontti": ("lammitystap", "lammitysmuo", "maalampo", "lampopumpp", "lampokaivo", "kaukolampo"),
-    "Lämmityslaiteasennus": ("lammityslait", "lammonjako", "lammonsiirr", "lammityskattil", "kiertovesipump", "termostaat", "patterien uusi"),
-    "Lämpöjohtoverkoston vianetsintä / tasapainotus": ("lampojohto", "lammitysverk", "patteriverk", "perussaat", "linjasaat", "lammityksen tasapainot", "lammityksen saat"),
-    "Vesikalusteiden uusiminen / korjaaminen": ("vesikalust", "hanat", "hanoje", "wc-istui", "sekoittaj", "vesimittar"),
-    "Huoneistoremontit": ("huoneistoremont", "huoneistojen", "kylpyhuone", "keittio", "pintaremont"),
-    "Ilmanvaihdon puhdistus ja säätö": ("ilmanvaih", "iv-kanav", "iv-puhdist", "ilmastoin"),
-    "Yläpohjan lisäeristys": ("ylapohjan lisaerist", "lisaerist", "ylapohjan erist"),
+    "Putkiremontti": (
+        "putki", "putke", "putkis", "~putkiremon", "~putkirempa", "~putkisaneera", "linjasaneera", "linjasaneeraus",
+        "linjis", "lvi-saneera", "lvis", "lvi saneera", "~viemari", "~viemaro", "vesijohto", "kayttovesi",
+        "~kayttovesiputk", "sukitu", "sukkaus", "pinnoitu", "putkisto", "~putkisto", "pystyviemar", "tonttiviemar",
+    ),
+    "Ikkuna- ja oviremontti": (
+        "~ikkun", "~ikkunoi", "ulko-ov", "ulkoov", "~parvekeov", "~porrasov", "porrashuoneen ov", "rappukaytavan ov",
+        "huoneisto-ov", "~oviremon", "~ovirempa", "=ovi", "=ovet", "=ovien", "=ovia", "=oven", "=karmi", "=karmit", "~puitte",
+    ),
+    "Julkisivuremontti": (
+        "~julkisivu", "parveke", "parvekk", "~parvekeremon", "~parvekesaneera", "~rappau", "~rappaus", "~saumau",
+        "~elementtisaum", "~tiilivuora", "~ulkoseina", "~ulkoseinie", "~ulkoverhou", "~julkisivumaalau",
+    ),
+    "Katto- ja vesikattoremontti": (
+        "katto", "katot", "katon", "~vesikat", "~kattoremon", "~kattorempa", "~huopakat", "~peltikat", "~tiilikat",
+        "~katemaalau", "~kattopelli", "~kattoturvat", "~raystas", "~raystai", "~raystaa", "~rannie", "~syoksytorv",
+        "ylapohja",
+    ),
+    "Lukkoremontti / kulunvalvonta": (
+        "lukko", "lukot", "lukkoj", "~lukitu", "~kulunvalvon", "iloq", "abloy", "sarjoitu", "~avainjarjest",
+        "=avaimet", "~sahkoluk", "~sahkolukko", "~lukkorempa",
+    ),
+    "Sähkö- ja tietoliikennejärjestelmät": (
+        "sahkoremont", "sahkorempa", "sahkojarjest", "sahkoverk", "sahkosaneera", "sahkot", "~sahkopaakesk",
+        "~paakeskus", "~ryhmakesk", "~valokuitu", "kuitu", "~tietoliikent", "~laajakaist", "~antenni",
+        "~nousujohto", "~latauspist", "~latausase", "~latausjarjest", "sahkoauto", "~aurinkopaneel",
+        "~aurinkovoim", "~aurinkosahk", "=valaistus", "~led-valais",
+    ),
+    "Lämmitystaparemontti": (
+        "~lammitystap", "~lammitysmuo", "~maalampo", "~maalammo", "~maalamp", "~maalamm", "~lampopump",
+        "~lampokaiv", "~energiakaiv", "~kaukolampo", "~kaukolammo", "~kaukolamm", "~ilmalampopump", "ilma-vesi",
+        "~poistoilmalampopump", "~hybridilammit", "~oljylammit", "~oljylampo", "~oljykattil", "~sahkolammit",
+    ),
+    "Lämmityslaiteasennus": (
+        "~lammityslait", "~lammonjako", "~lammonsiirr", "~lammonvaihdin", "~lammityskattil", "~kiertovesipump",
+        "~termostaat", "patterien uusi", "~patteriventtiil", "patteri", "patterit", "patterie", "pattereide",
+    ),
+    "Lämpöjohtoverkoston vianetsintä / tasapainotus": (
+        "~lampojohto", "~lammitysverk", "~patteriverk", "~perussaat", "~perussaad", "~linjasaat",
+        "lammityksen tasapainot", "lammityksen saat", "lammityksen saad", "~tasapainot", "~lammitysputk",
+    ),
+    "Vesikalusteiden uusiminen / korjaaminen": (
+        "~vesikalust", "=hana", "=hanat", "hanoje", "hanojen", "wc-istui", "=wc", "wc-ist", "~sekoittaj",
+        "~vesimittar", "~sulkuventtiil", "~suihkukalust",
+    ),
+    "Huoneistoremontit": (
+        "~huoneistoremon", "~huoneistorempa", "huoneistojen", "~kylpyhuone", "kph", "~keittio", "~markatil",
+        "~pintaremon", "~pintarempa", "~lattiapinn", "~kaapisto",
+    ),
+    "Ilmanvaihdon puhdistus ja säätö": (
+        "~ilmanvaih", "=iv", "iv-", "~iv-kanav", "~iv-puhdist", "~iv-kone", "ilmastoin", "~huippuimur",
+        "~kanavapuhd", "~kanavien puhd", "~nuohou", "~poistoilmapuhalt",
+    ),
+    "Yläpohjan lisäeristys": ("ylapohjan lisaerist", "~lisaerist", "ylapohjan erist", "~ullakon erist", "~puhallusvill"),
     "Yleisten tilojen remontti": (
         "yleiset tilat", "yleisten tilojen", "yleistila", "yhteiset tilat", "yhteisten tilojen", "yhteistila",
-        "porrashuone", "porraskaytav", "rappukaytav", "saunaosast", "pesutupa", "pyykkitupa", "kuivaushuone",
-        "kerhohuone", "vaestonsuoj",
+        "~porrashuone", "~porraskaytav", "~rappukaytav", "~portaikko", "~saunaosast", "talosauna", "yhteissauna",
+        "~pesutupa", "~pesutuva", "~pyykkitupa", "~pyykkituva", "~kuivaushuone", "~kerhohuone", "~vaestonsuoj",
+        "kellaritil", "~kellarikayt", "~ulkoiluvalinevarast", "~irtaimistovarast",
     ),
-    "Muu remontti": ("muu remontti", "muut remontit"),
+    "Muu remontti": (
+        "muu remontti", "muut remontit", "~hissi", "~hissie", "~hissej", "~piha", "~salaoja", "~perustu",
+        "~autokato", "~pysakoin", "~asfaltoin", "~leikkipaik", "~kuivatu", "~sadevesi", "~routaeriste",
+    ),
 }
 BUILDING_WORDS = {
-    "Kerrostalo": ("kerrostal",),
-    "Rivitalo": ("rivital",),
+    "Kerrostalo": ("kerrostal", "luhtital", "=kt", "kerrostaloyhti"),
+    "Rivitalo": ("rivital", "=rt", "rivitaloyhti", "=rivari", "=rivarit"),
     "Paritalo": ("parital",),
-    "Omakotitalo": ("omakotital", "okt"),
+    "Omakotitalo": ("omakotital", "=okt", "ok-tal", "erillistal"),
 }
-CONTACT_WORDS = ("yhteystied", "puhelinnum", "puhelin", "sahkopost", "numero")
+CONTACT_WORDS = ("yhteystied", "puhelinnum", "puhelin", "sahkopost", "numero", "=email", "=meili", "=puh")
 SORT_WORDS = {
-    "": ("parhaat", "parhaimmat", "kuumimmat", "lupaavimmat"),
-    "newest": ("uusimmat", "tuoreimmat", "uudet", "uusia", "uudet"),
+    "": ("parhaat", "parhaimmat", "kuumimmat", "lupaavimmat", "sopivimmat", "parhaiten"),
+    "newest": ("uusimmat", "tuoreimmat", "uudet", "uusia", "uusimpia", "tuoreet", "viimeisimmat"),
     "oldest": ("vanhimmat",),
-    "confidence": ("varmimmat", "varmat"),
+    "confidence": ("varmimmat", "varmat", "varmoja", "varmuus"),
+    "year": ("aikaisimmat", "kiireellisimmat", "lahimmat", "ensimmaiset", "pikaisimmat"),
+    "size": ("isoimmat", "suurimmat", "isoimpia", "suurimpia"),
 }
+# "isot taloyhtiöt" without a number: the size filter's middle step
+SIZE_WORDS = {"isot": "40", "isoja": "40", "isoissa": "40", "suuret": "40", "suuria": "40", "suurissa": "40"}
+SIZE_STEPS = (10, 20, 40, 80)
 # region names whose inflected forms do not start with the base form
 REGION_FORMS = {
-    "Uusimaa": ("uusimaa", "uudellamaalla", "uudeltamaalta", "uudenmaan", "uudellemaalle"),
+    "Uusimaa": (
+        "uusimaa", "uudellamaalla", "uudeltamaalta", "uudenmaan", "uudellemaalle",
+        "paakaupunkiseutu", "paakaupunkiseudulla", "paakaupunkiseudun", "paakaupunkiseudulta", "pk-seutu",
+        "pk-seudulla", "pk-seudun", "pks",
+    ),
     "Lappi": ("lappi", "lapissa", "lapin", "lappiin", "lapista"),
     "Kainuu": ("kainuu", "kainuussa", "kainuun"),
 }
 STOPWORDS = {
     "ja", "tai", "seka", "etta", "joilla", "joissa", "jossa", "jolla", "joiden", "jotka", "on", "ovat", "olevat",
     "kohteet", "kohteita", "kohde", "kohteet", "taloyhtiot", "taloyhtioita", "taloyhtio", "taloyhtiot",
-    "remontit", "remontti", "remonttia", "remontteja", "remontin", "haluan", "nayta", "etsi", "hae", "kaikki",
+    "taloyhtioissa", "taloyhtioiden", "yhtiot", "yhtioita", "yhtioissa",
+    "remontit", "remontti", "remonttia", "remontteja", "remontin", "remppa", "remppaa", "remppoja", "rempat",
+    "saneeraus", "saneeraukset", "saneerauksia", "korjaus", "korjaukset", "korjauksia", "uusiminen", "uusimiset",
+    "urakka", "urakat", "urakoita", "hankkeet", "hankkeita", "hanke", "projektit", "projekteja",
+    "haluan", "nayta", "etsi", "hae", "kaikki", "anna", "loyda", "etsin", "haen", "tarvitsen", "kiinnostaa",
     "alueella", "alueelta", "alue", "kaupungissa", "kunnassa", "tulossa", "tuleva", "tulevat", "tulevia",
-    "suunnitteilla", "kanssa", "mennessa", "viimeistaan", "ennen", "vuonna", "vuoden", "vuoteen", "aikana",
+    "suunnitteilla", "suunnitellut", "suunniteltu", "paatetty", "paatetyt", "kanssa", "mennessa", "viimeistaan",
+    "ennen", "vuonna", "vuoden", "vuoteen", "aikana", "sisalla", "kuluessa",
     "tana", "ensi", "pian", "lahivuosina", "lahiaikoina", "taloissa", "talot", "taloja", "talo", "missa",
-    "ne", "niita", "jo", "vain", "pelkat", "pelkastaan", "myos", "seuraavat", "listaa", "minulle",
+    "ne", "niita", "jo", "vain", "pelkat", "pelkastaan", "myos", "seuraavat", "listaa", "minulle", "meille",
+    "isannoitsija", "isannoitsijan", "isannoitsijat", "isannoitsijoiden", "asuntoa", "asunnon", "asuntoja",
+    "huoneistoa", "yli", "vahintaan", "ainakin", "kaksi", "kahden", "kolmen", "vuosi", "vuotta", "vuoden",
+    "heti", "nyt", "kuluvana", "kiireelliset", "uusi", "uudet", "lisaa", "kpl",
+    "asennus", "asennukset", "asennuksia", "vaihto", "vaihdot", "vaihtoja", "puhdistus", "puhdistukset", "saato",
+    "huolto", "kunnostus", "kunnostukset", "alkavat", "alkaa", "alkava", "alkavia", "ensin", "ensimmaisena",
+    "jarjestyksessa", "mukaan", "sisalla", "kohteista", "kohteissa",
 }
 
 
@@ -105,6 +176,47 @@ def _place_match(token: str, name_key: str) -> bool:
     return _common_prefix(token, name_key) >= len(name_key) - 2 and _common_prefix(token, name_key) >= 3
 
 
+def _hit(token: str, word: str) -> int:
+    """Length of `word` when it matches `token` (see RENOVATION_WORDS), else 0."""
+    if word.startswith("="):
+        return len(word) - 1 if token == word[1:] else 0
+    if word.startswith("~"):
+        return len(word) - 1 if word[1:] in token else 0
+    return len(word) if token.startswith(word) else 0
+
+
+def _best_hit(token: str, table: dict[str, tuple[str, ...]]) -> tuple[int, str | None]:
+    best, best_key = 0, None
+    for key, words in table.items():
+        for word in words:
+            if " " in word:
+                continue
+            length = _hit(token, word)
+            if length > best:
+                best, best_key = length, key
+    return best, best_key
+
+
+# "Kallionkatu 5", "Lukkotie 3 B": an address is a name search, not a lock renovation
+_STREET_RE = re.compile(
+    r"\b[\wåäöÅÄÖ-]*(?:tie|katu|kuja|polku|rinne|ranta|väylä|vayla|kaari|raitti|puistikko|tori|aukio|mäki|maki"
+    r"|niemi|kangas|tanhua|kaarre|bulevardi|esplanadi|vägen|gatan)\s+\d+\s?[a-zA-Z]?\b",
+    re.I,
+)
+# "As Oy Kallio", "Asunto Oy Riukutie 5": a housing company's own name
+_NAME_TOKENS = {"oy", "asoy", "as-oy", "koy", "ab", "bostads"}
+_SORT_LABELS = {
+    "": "parhaat ensin",
+    "newest": "uusimmat ensin",
+    "oldest": "vanhimmat ensin",
+    "confidence": "varmimmat ensin",
+    "year": "remontti alkaa ensin",
+    "size": "suurimmat talot ensin",
+}
+_SIZE_RE = re.compile(r"(?<!\d)(\d{1,4})\s*(?:asun|huoneist|as\b|kpl|asukk)")
+_WORD_NUMBERS = {"vuoden": 1, "kahden": 2, "kolmen": 3, "neljan": 4, "viiden": 5}
+
+
 def parse_query(text: str, options: dict, *, now: datetime | None = None) -> dict:
     """{"params": {filter key: value}, "recognized": [Finnish labels],
     "unknown": [words that meant nothing], "search": free text or ""}.
@@ -112,58 +224,100 @@ def parse_query(text: str, options: dict, *, now: datetime | None = None) -> dic
     the 18 regions) are produced."""
     now = now or _now()
     text = (text or "").strip()[:MAX_QUERY_LENGTH]
+    if _NAME_TOKENS & set(_tokens(text)):
+        # a housing company's name: search it as it is
+        return {"params": {}, "recognized": [], "unknown": [], "search": " ".join(text.split())[:120]}
+    search = ""
+    street = _STREET_RE.search(text)
+    if street:
+        search = " ".join(street.group(0).split())[:120]
+        text = (text[: street.start()] + " " + text[street.end() :]).strip()
     tokens = _tokens(text)
     used: set[int] = set()
     params: dict[str, str] = {}
     recognized: list[str] = []
     notes: list[str] = []
+    folded_text = " ".join(tokens)
 
     def mark(index: int) -> None:
         used.add(index)
 
     # contact words first: "sähköposti" must not read as "sähkö"
     for i, token in enumerate(tokens):
-        if any(token.startswith(word) for word in CONTACT_WORDS):
+        if any(_hit(token, word) for word in CONTACT_WORDS):
             params["contact"] = "1"
             mark(i)
     if params.get("contact"):
         recognized.append("vain yhteystiedolliset")
 
-    # renovation
-    own = list(options.get("renovations") or [])
-    folded_text = " ".join(tokens)
-    for rtype, words in RENOVATION_WORDS.items():
-        hit = None
+    # size: "yli 20 asuntoa", "vähintään 40 asunnon", "isot taloyhtiöt"
+    size_match = _SIZE_RE.search(folded_text)
+    size = None
+    if size_match:
+        number = int(size_match.group(1))
+        steps = [step for step in SIZE_STEPS if step <= number]
+        size = str(steps[-1]) if steps else None
+        index = folded_text[: size_match.start()].count(" ")
+        mark(index)
+        mark(index + 1)
+    else:
         for i, token in enumerate(tokens):
-            if i in used:
-                continue
-            if any(token.startswith(word) for word in words if " " not in word):
-                hit = i
+            if i not in used and SIZE_WORDS.get(token):
+                size = SIZE_WORDS[token]
+                mark(i)
                 break
-        if hit is None and any(word in folded_text for word in words if " " in word):
-            hit = -1
-        if hit is None:
+    if size:
+        params["size"] = size
+        recognized.append(f"vähintään {size} asuntoa")
+
+    # renovation: per word the longest matching stem, phrases before words;
+    # types in the order the text names them
+    hits: dict[int, tuple[int, str]] = {}  # token index -> (strength, type)
+    for rtype, words in RENOVATION_WORDS.items():
+        for word in words:
+            if " " not in word:
+                continue
+            phrase = word.lstrip("~=")
+            start = folded_text.find(phrase)
+            if start < 0:
+                continue
+            first = folded_text[:start].count(" ")
+            for index in range(first, first + phrase.count(" ") + 1):
+                if index not in used and hits.get(index, (0, ""))[0] < 100 + len(phrase):
+                    hits[index] = (100 + len(phrase), rtype)
+    for i, token in enumerate(tokens):
+        if i in used or i in hits:
             continue
-        if hit >= 0:
-            mark(hit)
+        strength, rtype = _best_hit(token, RENOVATION_WORDS)
+        if rtype:
+            hits[i] = (strength, rtype)
+    own = list(options.get("renovations") or [])
+    named: list[str] = []
+    for index in sorted(hits):
+        mark(index)
+        rtype = hits[index][1]
+        if rtype not in named:
+            named.append(rtype)
+    for rtype in named:
         if own and rtype not in own:
             notes.append(f"{rtype} ei ole urakoissasi")
-            continue
-        if "renovation" not in params:
+        elif "renovation" not in params:
             params["renovation"] = rtype
             recognized.append(rtype)
+        else:
+            notes.append(f"{rtype} (yksi remonttityyppi kerrallaan)")
 
     # building type
     buildings = set(options.get("buildings") or [])
     for i, token in enumerate(tokens):
         if i in used:
             continue
-        for building, words in BUILDING_WORDS.items():
-            if any(token.startswith(word) for word in words):
-                mark(i)
-                if (not buildings or building in buildings) and "building" not in params:
-                    params["building"] = building
-                    recognized.append(building)
+        strength, building = _best_hit(token, BUILDING_WORDS)
+        if building:
+            mark(i)
+            if (not buildings or building in buildings) and "building" not in params:
+                params["building"] = building
+                recognized.append(building)
 
     # region (longest names first: Pohjois-Pohjanmaa before Pohjanmaa)
     regions = sorted(FINNISH_REGIONS, key=len, reverse=True)
@@ -190,21 +344,29 @@ def parse_query(text: str, options: dict, *, now: datetime | None = None) -> dic
                 mark(i)
                 break
 
-    # year: "2027 mennessä", "ennen 2028", "tänä vuonna", "ensi vuonna", "lähivuosina"
+    # year: "2027 mennessä", "ennen 2028", "tänä vuonna", "ensi vuonna",
+    # "lähivuosina", "heti", "kahden vuoden sisällä"
     year = None
     for i, token in enumerate(tokens):
-        if re.fullmatch(r"20\d\d", token):
-            value = int(token)
+        if i in used:
+            continue
+        span = re.fullmatch(r"(20\d\d)(?:-20\d\d)?", token)  # "2027-2028" starts in 2027
+        if span:
+            value = int(span.group(1))
             if i > 0 and tokens[i - 1] == "ennen":
                 value -= 1
             year = value
             mark(i)
             break
     if year is None:
-        if "tana vuonna" in folded_text:
+        within = re.search(r"(?<!\d)(\d|kahden|kolmen|neljan|viiden|vuoden)\s*(?:vuoden\s+)?(?:sisalla|kuluessa|aikana)", folded_text)
+        if "tana vuonna" in folded_text or "kuluvana vuonna" in folded_text or {"heti", "nyt", "kiireelliset"} & set(tokens):
             year = now.year
         elif "ensi vuonna" in folded_text:
             year = now.year + 1
+        elif within:
+            word = within.group(1)
+            year = now.year + (int(word) if word.isdigit() else _WORD_NUMBERS[word])
         elif any(word in folded_text for word in ("lahivuosina", "lahiaikoina", "pian")):
             year = now.year + 2
     if year is not None:
@@ -220,9 +382,7 @@ def parse_query(text: str, options: dict, *, now: datetime | None = None) -> dic
                 mark(i)
                 if sort:
                     params["sort"] = sort
-                recognized.append(
-                    {"": "parhaat ensin", "newest": "uusimmat ensin", "oldest": "vanhimmat ensin", "confidence": "varmimmat ensin"}[sort]
-                )
+                recognized.append(_SORT_LABELS[sort])
                 break
 
     unknown = [
@@ -230,9 +390,8 @@ def parse_query(text: str, options: dict, *, now: datetime | None = None) -> dic
         for i, token in enumerate(tokens)
         if i not in used and token not in STOPWORDS and not re.fullmatch(r"\d+", token) and len(token) > 1
     ]
-    search = ""
-    if not params and text:
-        # nothing structured: a name or an address ("As Oy Kallio")
+    if not params and not search and text:
+        # nothing structured: a name or an address ("Kallio")
         search = " ".join(text.split())[:120]
         unknown = []
     return {"params": params, "recognized": recognized, "unknown": unknown + notes, "search": search}

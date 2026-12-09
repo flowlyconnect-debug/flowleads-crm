@@ -11,6 +11,7 @@ REMONTTITYYPIT: tuple[str, ...] = (
     "Lämpöjohtoverkoston vianetsintä / tasapainotus",
     "Sähkö- ja tietoliikennejärjestelmät",
     "Julkisivuremontti",
+    "Ikkuna- ja oviremontti",
     "Katto- ja vesikattoremontti",
     "Huoneistoremontit",
     # found from the listing text as well (app/listings/text_types.py)

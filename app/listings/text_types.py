@@ -33,6 +33,9 @@ HEATING_NETWORK = "Lämpöjohtoverkoston vianetsintä / tasapainotus"
 # yleiset tilat + muut" sees all of it
 COMMON_AREAS = "Yleisten tilojen remontti"
 APARTMENTS = "Huoneistoremontit"
+# 9.12.2026: windows and doors got their own type (earlier inside
+# "Julkisivuremontti", doors nowhere); a listing keeps its facade type too
+WINDOWS_DOORS = "Ikkuna- ja oviremontti"
 TEXT_TYPE_CONFIDENCE = 75
 
 # type -> alternatives; a type is found when every pattern of one alternative
@@ -57,7 +60,7 @@ _PATTERNS: dict[str, tuple[tuple[re.Pattern, ...], ...]] = {
     WATER_FIXTURES: (
         (re.compile(r"vesikalust"),),
         (
-            re.compile(r"hano|hanat|sekoittaj|wc-istu|vesimittar|sulkuventtiil|suihkukalust"),
+            re.compile(r"\bhano|\bhanat\b|sekoittaj|wc-istu|vesimittar|sulkuventtiil|suihkukalust"),
             re.compile(r"uusi|uusinta|vaihd|vaihto|korja|asenn"),
         ),
     ),
@@ -69,7 +72,7 @@ _PATTERNS: dict[str, tuple[tuple[re.Pattern, ...], ...]] = {
         (
             re.compile(
                 r"lammonjakokesk|lammonsiirr|lammonvaihdin|lammonjakohuone|lammityskattil|lammityslait"
-                r"|kiertovesipump|termostaat|patteriventtiil|patterie|patterit"
+                r"|kiertovesipump|termostaat|patteriventtiil|\bpatterie|\bpatterit\b"
             ),
             re.compile(r"uusi|uusinta|vaihd|vaihto|asenn|saneera|peruskorja"),
         ),
@@ -93,6 +96,15 @@ _COMMON_PLACES = (
     r"|ulkoiluvalinevarast|irtaimistovarast|uima-allas"
 )
 _PATTERNS[COMMON_AREAS] = ((re.compile(_COMMON_PLACES), re.compile(_WORK)),)
+_DOORS = (
+    r"ulko-?ov|parvekeov|huoneisto-?ov|porrashuoneen ov|porraskaytavan ov|rappukaytavan ov|sisaankaynnin ov"
+    r"|kellarin ov|oviremont|\bovien\b|\bovet\b|\bovia\b"
+)
+_PATTERNS[WINDOWS_DOORS] = (
+    (re.compile(r"ikkunaremont|ikkunasaneera|ikkunoiden uusi|ikkunoiden vaihto|ikkunat uusi"),),
+    (re.compile(r"ikkun"), re.compile(_WORK + r"|vaihd|vaihto|huolto|tiivist|asenn")),
+    (re.compile(_DOORS), re.compile(_WORK + r"|vaihd|vaihto|asenn")),
+)
 _PATTERNS[APARTMENTS] = (
     (re.compile(r"huoneistoremont|kylpyhuoneremont|keittioremont|pintaremont"),),
     (
@@ -104,7 +116,12 @@ _PATTERNS[APARTMENTS] = (
 # a clause that names one of these is another type's work ("linjasaneerauksen
 # yhteydessä kylpyhuoneet uusitaan", "uima-allashuoneen ilmanvaihdon parannus")
 _EXCLUDE: dict[str, re.Pattern] = {
-    COMMON_AREAS: re.compile(r"ilmanvaih|\biv-|lukitu|lukko|lukkoj|kulunvalv|ovipuhel|ikkun|parvek"),
+    COMMON_AREAS: re.compile(r"ilmanvaih|\biv-|lukitu|lukko|lukkoj|kulunvalv|ovipuhel|ikkun|parvek|\bov(i|et|ien|ia|en)\b|oviremont"),
+    # done work ("ikkunat on vaihdettu 2015") and locks, door phones, automation
+    WINDOWS_DOORS: re.compile(
+        r"vaihdettu|vaihdettiin|uusittu|uusittiin|korjattu|korjattiin|tehty|tehtiin|valmistu|asennettu"
+        r"|lukitu|lukko|lukkoj|kulunvalv|ovipuhel|oviautom|ikkunanpes|ikkunoiden pes"
+    ),
     APARTMENTS: re.compile(r"putk|linjasaneer|viemar|vesikalust|hano|hanat|sekoittaj|" + _COMMON_PLACES),
 }
 # SQL prefilter for the backfill (ILIKE, so accents as written)
@@ -120,6 +137,7 @@ _SQL_HINTS: dict[str, tuple[str, ...]] = {
         "%porrashuo%", "%porrask%", "%rappuk%", "%sauna%", "%pesutup%", "%pyykkitup%", "%kuivaushuo%",
         "%kuivatushuo%", "%kerhohuo%", "%väestönsuoj%", "%kellari%", "%varast%", "%uima-allas%",
     ),
+    WINDOWS_DOORS: ("%ikkun%", "%ulko-ov%", "%ulkoov%", "%parvekeov%", "%oviremont%", "% ovien %", "% ovet %", "% ovia %"),
     APARTMENTS: ("%huoneisto%", "%asunto%", "%asunnoissa%", "%kylpyhuoneremont%", "%keittiöremont%", "%pintaremont%"),
 }
 _YEARS_RE = re.compile(r"(?<!\d)(20\d{2})(?:\s*[-–]\s*(20\d{2}))?(?!\d)")

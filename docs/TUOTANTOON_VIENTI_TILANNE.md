@@ -514,6 +514,26 @@ asiakkaan menettämän määrän; audit-lokin rivi `targets_restored_2026_12_03`
 **Löydös:** sovelluksen yöllinen varmuuskopio epäonnistuu joka yö (`backup_failed: BACKUP_S3_BUCKET is not configured`
 audit-lokissa), vaikka ajastimen loki sanoo "executed successfully". Ks. Seuraavaksi kohta 1.
 
+## Tehty 9.12.2026: urakkatyyppi "Ikkuna- ja oviremontti"
+
+- Uusi tyyppi **"Ikkuna- ja oviremontti"** (ikkunat, ulko-, parveke- ja porrashuoneovet). Ennen ikkunat olivat
+  "Julkisivuremontti"-tyypissä ja ovet eivät missään, joten ikkuna- ja ovitoimittajan profiili näki kaikki
+  julkisivu- ja parvekeremontit. Kohteet-haun "ikkuna", "ovet" ja "ulko-ovet" tulkitaan nyt tähän tyyppiin.
+- Luetaan myös kohteen tekstistä (`app/listings/text_types.py`): ajastin lisää tyypin vanhoihin kohteisiin
+  käynnistyksen jälkeen (lisää vain; vanha Julkisivuremontti-rivi jää). Tehdyt työt ("ikkunat vaihdettu 2015"),
+  lukitus, ovipuhelimet, oviautomatiikka ja ikkunanpesu eivät mene siihen. Lupakuulutuksissa "ikkun" / "ulko-ov" /
+  "parvekeov" antavat tämän tyypin (julkisivukorjaus + ikkunat = molemmat).
+- Korjattu samalla: vesikaluste- ja patterisanoissa oli ``:n tilalla backspace-merkkejä, joten "hanat" ja
+  "patterit" eivät tunnistuneet tekstistä.
+- **Kohteet-haku ("Kerro mitä etsit", `app/listings/nl_search.py`)** ymmärtää arkikieltä: remppa, lvi-saneeraus,
+  maalämmön/kaukolämmön taivutukset, yhdyssanat (betonijulkisivut, ilmalämpöpumput), hissit/pihat/salaojat
+  (= Muu remontti), talon koko ("yli 20 asuntoa", "isot taloyhtiöt"), pääkaupunkiseutu = Uusimaa, luhtitalo/rt/ok-talo,
+  "heti", "kahden vuoden sisällä", "2027-2028", lajittelut "isoimmat"/"aikaisimmat". Tarkin osuma voittaa
+  ("yläpohjan lisäeristys" ei ole enää kattoremontti). Taloyhtiön nimi ("As Oy ...") ja katuosoite haetaan
+  sellaisenaan ("Lukkotie 3" ei ole lukkoremontti). Toinen remonttityyppi näytetään "Ei tunnistettu" -rivillä.
+- Analyzer-kehote erottaa ikkunat/ovet julkisivusta: vaatii `n8n/workflows/flowleads-analyzer.json`:n
+  uudelleentuonnin. Asiakkaan profiiliin valitaan "Ikkuna- ja oviremontti". Testit: `tests/test_window_door_types.py`.
+
 ## Tehty 3.12.2026 (2): urakat "huoneistot, yleiset tilat ja muut"
 
 - Uusi urakkatyyppi **"Yleisten tilojen remontti"** (porrashuoneet, saunaosasto, pesu- ja pyykkitupa,

@@ -22,6 +22,7 @@ RENOVATION_MARKS: dict[str, tuple[str, str, str]] = {
     "Lämpöjohtoverkoston vianetsintä / tasapainotus": ("Lj", "Lämpöverkosto", "danger"),
     "Sähkö- ja tietoliikennejärjestelmät": ("Sä", "Sähkö", "success"),
     "Julkisivuremontti": ("Ju", "Julkisivu", "warning"),
+    "Ikkuna- ja oviremontti": ("Io", "Ikkunat ja ovet", "warning"),
     "Katto- ja vesikattoremontti": ("Ka", "Katto", "accent"),
     "Huoneistoremontit": ("Hu", "Huoneistot", "neutral"),
     "Ilmanvaihdon puhdistus ja säätö": ("Iv", "Ilmanvaihto", "info"),

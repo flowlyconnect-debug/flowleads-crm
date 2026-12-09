@@ -130,3 +130,89 @@ def test_ask_route_applies_filters(client, app):
     by_name = client.get("/targets/ask?q=As+Oy+Haku+Espoo", follow_redirects=True).get_data(as_text=True)
     assert "As Oy Haku Espoo" in by_name and "As Oy Haku Tampere" not in by_name
     assert client.get("/targets/ask?q=").status_code == 302
+
+
+# --- everyday words (9.12.2026) ---------------------------------------------------
+
+WINDOWS = "Ikkuna- ja oviremontti"
+ALL_TYPES = {"renovations": [], "cities": ["Helsinki", "Espoo", "Tampere", "Oulu"], "buildings": []}
+
+
+@pytest.mark.parametrize(
+    "text, renovation",
+    [
+        ("Ikkuna", WINDOWS),
+        ("ikkunaremontit", WINDOWS),
+        ("puuikkunat", WINDOWS),
+        ("ulko-ovet", WINDOWS),
+        ("ovien uusiminen", WINDOWS),
+        ("parvekeovet", WINDOWS),
+        ("putkiremppa", PIPE),
+        ("lvi-saneeraus", PIPE),
+        ("linjasaneeraukset", PIPE),
+        ("maalämmön asennus", "Lämmitystaparemontti"),
+        ("kaukolämmön vaihto", "Lämmitystaparemontti"),
+        ("ilmalämpöpumput", "Lämmitystaparemontti"),
+        ("yläpohjan lisäeristys", "Yläpohjan lisäeristys"),  # not the roof
+        ("peltikatot", ROOF),
+        ("vesikaton uusiminen", ROOF),
+        ("betonijulkisivut", "Julkisivuremontti"),
+        ("parvekeremontit", "Julkisivuremontti"),
+        ("hissit", "Muu remontti"),
+        ("salaojat", "Muu remontti"),
+        ("sähkölukitus", "Lukkoremontti / kulunvalvonta"),
+        ("iLOQ", "Lukkoremontti / kulunvalvonta"),
+        ("latauspisteet", "Sähkö- ja tietoliikennejärjestelmät"),
+        ("aurinkopaneelit", "Sähkö- ja tietoliikennejärjestelmät"),
+        ("kylpyhuoneet", "Huoneistoremontit"),
+        ("IV-kanavien puhdistus", "Ilmanvaihdon puhdistus ja säätö"),
+        ("patteriverkoston perussäätö", "Lämpöjohtoverkoston vianetsintä / tasapainotus"),
+        ("lämmönjakokeskus", "Lämmityslaiteasennus"),
+        ("hanat", "Vesikalusteiden uusiminen / korjaaminen"),
+        ("saunaosasto", "Yleisten tilojen remontti"),
+    ],
+)
+def test_everyday_renovation_words(text, renovation):
+    result = parse_query(text, ALL_TYPES, now=NOW)
+    assert result["params"] == {"renovation": renovation}
+    assert result["unknown"] == []
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("ikkunat ja ovet Uudellamaalla rivitaloissa", {"renovation": WINDOWS, "region": "Uusimaa", "building": "Rivitalo"}),
+        ("isot taloyhtiöt pääkaupunkiseudulla", {"size": "40", "region": "Uusimaa"}),
+        ("yli 20 asuntoa kerrostalot", {"size": "20", "building": "Kerrostalo"}),
+        ("kahden vuoden sisällä putkiremontit", {"renovation": PIPE, "year": "2028"}),
+        ("heti alkavat katot", {"renovation": ROOF, "year": "2026"}),
+        ("2027-2028 julkisivut", {"renovation": "Julkisivuremontti", "year": "2027"}),
+        ("isoimmat ensin", {"sort": "size"}),
+        ("aikaisimmat", {"sort": "year"}),
+        ("luhtitalot", {"building": "Kerrostalo"}),
+        ("putkiremppa tulossa Oulussa", {"renovation": PIPE, "city": "Oulu"}),
+    ],
+)
+def test_everyday_phrases(text, expected):
+    assert parse_query(text, ALL_TYPES, now=NOW)["params"] == expected
+
+
+def test_door_phone_is_not_a_door_renovation():
+    assert "renovation" not in parse_query("ovipuhelin", ALL_TYPES, now=NOW)["params"]
+
+
+def test_second_type_is_reported_not_dropped_silently():
+    result = parse_query("julkisivu ja ikkunat", ALL_TYPES, now=NOW)
+    assert result["params"] == {"renovation": "Julkisivuremontti"}
+    assert any(WINDOWS in note for note in result["unknown"])
+
+
+@pytest.mark.parametrize("text", ["As Oy Pihapiiri", "Asunto Oy Lukkotie"])
+def test_company_name_is_searched_as_it_is(text):
+    assert parse_query(text, ALL_TYPES, now=NOW) == {"params": {}, "recognized": [], "unknown": [], "search": text}
+
+
+def test_street_address_is_a_name_search_not_a_renovation():
+    result = parse_query("Lukkotie 3 Espoo", ALL_TYPES, now=NOW)
+    assert result["params"] == {"city": "Espoo"}
+    assert result["search"] == "Lukkotie 3"
