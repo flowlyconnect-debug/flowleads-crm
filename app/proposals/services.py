@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import secrets
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 
@@ -30,6 +31,13 @@ logger = logging.getLogger(__name__)
 
 # Finnish general VAT rate (25.5 % since 1.9.2024).
 DEFAULT_TAX_PERCENT = Decimal("25.5")
+
+
+@dataclass(frozen=True)
+class ProposalSendResult:
+    public_url: str
+    emailed: bool  # False when email sending is turned off
+    email: str | None = None
 
 
 def _dec(value) -> Decimal:
@@ -325,6 +333,18 @@ class ProposalService:
 
     @staticmethod
     def send(proposal_id: int, user_id: int | None, organization_id: int) -> str:
+        """Lock the proposal, give it a public link and email it; returns the link."""
+        return ProposalService.send_with_delivery(proposal_id, user_id, organization_id).public_url
+
+    @staticmethod
+    def send_with_delivery(
+        proposal_id: int, user_id: int | None, organization_id: int
+    ) -> "ProposalSendResult":
+        """Like send(), but also tells whether the email actually left.
+
+        When email sending is off the proposal still gets its public link (the
+        user can pass it on themselves), but the UI must not say it was sent.
+        """
         proposal = get_proposal_for_org(proposal_id, organization_id)
         if proposal.status != "draft":
             raise ProposalServiceError("Only draft proposals can be sent.", "invalid_status")
@@ -344,16 +364,16 @@ class ProposalService:
         db.session.flush()
 
         public_url = ProposalService._public_url(token)
-        ProposalService._send_proposal_email(proposal, lead, public_url, user_id)
+        emailed = ProposalService._send_proposal_email(proposal, lead, public_url, user_id)
 
         _log_proposal_activity(
             proposal,
             user_id,
             "proposal_sent",
             content=proposal.title,
-            metadata={"public_url": public_url},
+            metadata={"public_url": public_url, "emailed": emailed},
         )
-        return public_url
+        return ProposalSendResult(public_url=public_url, emailed=emailed, email=lead.email)
 
     @staticmethod
     def _public_url(view_token: str) -> str:
@@ -368,7 +388,8 @@ class ProposalService:
         lead: Lead,
         public_url: str,
         user_id: int | None,
-    ) -> None:
+    ) -> bool:
+        """Email the link to the lead. False when email sending is turned off."""
         from app.email.templates import render_template_text
         from app.email.models import EmailTemplate
 
@@ -411,15 +432,18 @@ class ProposalService:
                 organization_id=proposal.organization_id,
             )
             if isinstance(result, dict) and not result.get("success", True):
+                error = result.get("error")
+                if error == "sending_disabled":
+                    raise EmailServiceError("Email sending is disabled.", "sending_disabled")
                 raise EmailServiceError(
-                    result.get("error") or "Sähköpostin lähetys epäonnistui.", "send_failed"
+                    error or "Sähköpostin lähetys epäonnistui.", "send_failed"
                 )
         except EmailServiceError as exc:
             logger.warning("Proposal email failed: %s", exc.message)
             if exc.code == "sending_disabled":
-                pass
-            else:
-                raise ProposalServiceError(exc.message, exc.code) from exc
+                return False
+            raise ProposalServiceError(exc.message, exc.code) from exc
+        return True
 
     @staticmethod
     def _display_totals(proposal: Proposal) -> dict:

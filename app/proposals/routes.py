@@ -214,9 +214,16 @@ def delete_proposal(proposal_id: int):
 def send_proposal(proposal_id: int):
     organization_id = resolve_organization_id()
     try:
-        public_url = ProposalService.send(proposal_id, current_user.id, organization_id)
+        result = ProposalService.send_with_delivery(proposal_id, current_user.id, organization_id)
         db.session.commit()
-        flash(f"Tarjous lähetetty. Julkinen linkki: {public_url}", "success")
+        if result.emailed:
+            flash(f"Tarjous lähetetty osoitteeseen {result.email}. Julkinen linkki: {result.public_url}", "success")
+        else:
+            flash(
+                "Tarjous on valmis ja lukittu, mutta sähköpostia ei lähetetty, koska sähköpostin "
+                f"lähetys ei ole käytössä. Lähetä asiakkaalle tämä linkki itse: {result.public_url}",
+                "warning",
+            )
     except ProposalServiceError as exc:
         db.session.rollback()
         flash(exc.message, "danger")

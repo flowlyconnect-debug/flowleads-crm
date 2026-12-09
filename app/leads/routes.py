@@ -654,7 +654,10 @@ def update_lead(lead_id):
 @leads_bp.route("/<int:lead_id>", methods=["DELETE"])
 def delete_lead(lead_id):
     if not can_archive_leads():
-        return json_error("forbidden", "Insufficient permissions.", 403)
+        if request.is_json or request.method == "DELETE":
+            return json_error("forbidden", "Insufficient permissions.", 403)
+        flash("Sinulla ei ole oikeutta arkistoida liidejä.", "danger")
+        return redirect(url_for("leads.detail", lead_id=lead_id, **_org_kwargs(resolve_organization_id())))
 
     organization_id = resolve_organization_id()
     try:

@@ -1,6 +1,6 @@
 import logging
 
-from flask import current_app, flash, jsonify, redirect, render_template, request, url_for
+from flask import current_app, flash, has_request_context, jsonify, redirect, render_template, request, url_for
 from flask_limiter.errors import RateLimitExceeded
 from flask_login import current_user
 from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError, ProgrammingError
@@ -19,6 +19,13 @@ def wants_json_response() -> bool:
 
 
 def json_error(code: str, message: str, status: int):
+    # The public REST and n8n APIs (/api/v1/...) keep their English messages;
+    # everywhere else the JSON goes to the Finnish UI's own scripts, which show
+    # error.message to the user as is.
+    if has_request_context() and not request.path.startswith("/api/v1/"):
+        from app.core.messages_fi import fi_message
+
+        message = fi_message(message)
     return (
         jsonify(
             {

@@ -148,10 +148,25 @@ def _init_ai_enrichment(app):
     init_enrichment_queue(app)
 
 
+def _use_finnish_form_messages(app):
+    """Validation errors of every form in Finnish ("Vähintään 0." instead of
+    "Number must be at least 0."), using the translations bundled with WTForms.
+
+    Flask-WTF's own i18n needs Flask-Babel, which is not installed, so it is
+    turned off and WTForms reads its catalogue for the "fi" locale itself.
+    Messages written in the forms (validators with message=...) are unchanged.
+    """
+    from flask_wtf import FlaskForm
+
+    app.config["WTF_I18N_ENABLED"] = False
+    FlaskForm.Meta.locales = ("fi",)
+
+
 def _init_extensions(app):
     db.init_app(app)
     migrate.init_app(app, db)
     csrf.init_app(app)
+    _use_finnish_form_messages(app)
     mail.init_app(app)
     app.config.setdefault("RATELIMIT_STORAGE_URI", app.config.get("RATELIMIT_STORAGE_URI", "memory://"))
     limiter.init_app(app)
