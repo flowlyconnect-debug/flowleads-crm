@@ -469,34 +469,60 @@ def refresh_scores(organization_id: int | None = None, *, now: datetime | None =
     """Recompute the stored score and class of every open (pending) match:
     the sort key of Kohteet "Sopivimmat ensin" and what release_targets lets
     through. Timing and freshness drift with time, so the scheduler runs this
-    hourly. Returns how many changed."""
+    hourly. Returns how many changed.
+
+    One organization at a time: loading every pending match of every
+    organization at once (~20k with their listings) made the scheduler
+    worker's memory climb past its limit."""
+    from app.listings.models import ListingMatch
+
+    now = now or datetime.now(timezone.utc)
+    if organization_id is not None:
+        return _refresh_org_scores(organization_id, now)
+    org_ids = [
+        org_id
+        for (org_id,) in db.session.query(ListingMatch.organization_id)
+        .filter(ListingMatch.status == "pending")
+        .distinct()
+    ]
+    changed = 0
+    for org_id in org_ids:
+        # the session's identity map is weak: this organization's rows are
+        # freed once the call returns, before the next one is loaded
+        changed += _refresh_org_scores(org_id, now)
+    return changed
+
+
+def _refresh_org_scores(organization_id: int, now: datetime) -> int:
     from app.listings.models import HousingCompany, Listing, ListingMatch
     from app.listings.target_services import organization_wanted_types
 
-    now = now or datetime.now(timezone.utc)
-    query = ListingMatch.query.filter(ListingMatch.status == "pending").options(
-        joinedload(ListingMatch.listing).selectinload(Listing.renovations),
-        joinedload(ListingMatch.listing).selectinload(Listing.housing).selectinload(HousingCompany.outlook),
-    )
-    if organization_id is not None:
-        query = query.filter(ListingMatch.organization_id == organization_id)
-    by_org: dict[int, list] = {}
-    for match in query.all():
-        if match.listing is not None:
-            by_org.setdefault(match.organization_id, []).append(match)
+    matches = [
+        match
+        for match in ListingMatch.query.filter(
+            ListingMatch.status == "pending", ListingMatch.organization_id == organization_id
+        )
+        .options(
+            joinedload(ListingMatch.listing).selectinload(Listing.renovations),
+            joinedload(ListingMatch.listing).selectinload(Listing.housing).selectinload(HousingCompany.outlook),
+        )
+        .all()
+        if match.listing is not None
+    ]
+    if not matches:
+        return 0
+    wanted = organization_wanted_types(organization_id)
+    groups = {company_group(m.listing) for m in matches}
+    listings = org_company_listings(organization_id, groups)
     changed = 0
-    for org_id, matches in by_org.items():
-        wanted = organization_wanted_types(org_id)
-        groups = {company_group(m.listing) for m in matches}
-        listings = org_company_listings(org_id, groups)
-        for match in matches:
-            company = listings.get(company_group(match.listing)) or [match.listing]
-            score = score_target(company, wanted, now=now)
-            tier = classify(score, estimate=is_estimate_company(company, wanted))
-            if match.score != score["total"] or match.tier != tier:
-                match.score = score["total"]
-                match.tier = tier
-                changed += 1
+    for match in matches:
+        company = listings.get(company_group(match.listing)) or [match.listing]
+        score = score_target(company, wanted, now=now)
+        tier = classify(score, estimate=is_estimate_company(company, wanted))
+        if match.score != score["total"] or match.tier != tier:
+            match.score = score["total"]
+            match.tier = tier
+            changed += 1
     if changed:
         db.session.commit()
     return changed

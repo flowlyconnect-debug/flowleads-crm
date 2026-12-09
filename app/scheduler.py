@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timedelta, timezone
 
+from apscheduler.events import EVENT_JOB_ERROR, EVENT_JOB_EXECUTED
+from apscheduler.executors.pool import ThreadPoolExecutor
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
@@ -742,6 +744,20 @@ def register_scheduler_jobs(scheduler: BlockingScheduler, app) -> None:
         )
 
 
+def _release_memory(_event=None) -> None:
+    """After each job: collect the ORM objects it loaded and hand freed heap
+    back to the OS (glibc only), so the worker's memory does not ratchet up
+    job by job until Render kills it."""
+    import ctypes
+    import gc
+
+    gc.collect()
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):
+        pass  # not glibc (Windows, macOS, musl)
+
+
 def create_scheduler(app=None) -> BlockingScheduler:
     global _scheduler, _flask_app
     if _scheduler is not None:
@@ -751,8 +767,17 @@ def create_scheduler(app=None) -> BlockingScheduler:
     if app is None:
         raise RuntimeError("Scheduler app not configured. Call create_app() first.")
 
-    scheduler = BlockingScheduler(timezone="UTC")
+    # Four worker threads instead of APScheduler's ten: each thread costs its
+    # own malloc arena, which kept the 512 MB worker growing. With fewer
+    # threads a job may start a little late, so allow that instead of
+    # skipping it (the default grace is one second).
+    scheduler = BlockingScheduler(
+        timezone="UTC",
+        executors={"default": ThreadPoolExecutor(4)},
+        job_defaults={"misfire_grace_time": 300, "coalesce": True},
+    )
     register_scheduler_jobs(scheduler, app)
+    scheduler.add_listener(_release_memory, EVENT_JOB_EXECUTED | EVENT_JOB_ERROR)
     _scheduler = scheduler
     return scheduler
 
