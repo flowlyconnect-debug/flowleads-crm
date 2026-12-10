@@ -117,7 +117,7 @@
   <div class="pipeline-summary" id="pipeline-summary" aria-label="Putken yhteenveto">
     <div class="pipeline-summary__stats">
       <span class="pipeline-summary__item">
-        Putken arvo <strong id="pipeline-total-value">{{ (currency_symbol ~ '{:,.0f}'.format(ns.total_value|float).replace(',', ' ')) if ns.total_value else 'ei arvioitu' }}</strong>
+        Putken arvo <strong id="pipeline-total-value">{{ ('{:,.0f}'.format(ns.total_value|float).replace(',', ' ') ~ ' ' ~ currency_symbol) if ns.total_value else 'ei arvioitu' }}</strong>
       </span>
       <span class="pipeline-summary__item">
         <strong id="pipeline-total-leads">{{ ns.total_leads if ns.total_leads is not none else 0 }}</strong> <span id="pipeline-total-leads-label">{{ 'liidi' if ns.total_leads == 1 else 'liidiä' }}</span>
@@ -202,7 +202,7 @@
             <span class="pipeline-col__count" aria-label="{{ stage_count }} liidiä">{{ stage_count }}</span>
           </div>
           <div class="pipeline-col__meta">
-            <span class="pipeline-col__value" data-col-value>{{ (currency_symbol ~ '{:,.0f}'.format(stage_total|float).replace(',', ' ')) if stage_total else '' }}</span>
+            <span class="pipeline-col__value" data-col-value>{{ ('{:,.0f}'.format(stage_total|float).replace(',', ' ') ~ ' ' ~ currency_symbol) if stage_total else '' }}</span>
             <span class="pipeline-col__note pipeline-col__note--{{ col_note_mod }}" data-col-note{% if not col_note %} hidden{% endif %}>{{ col_note or '' }}</span>
           </div>
         </header>
@@ -339,7 +339,7 @@
             <div class="lead-card__top">
               <a class="lead-card__company" href="{{ detail_url }}" title="{{ company_label }}">{{ company_label }}</a>
               {% if lead.deal_value is not none %}
-              <span class="lead-card__value">{{ currency_symbol }}{{ '{:,.0f}'.format(deal_amount).replace(',', ' ') }}</span>
+              <span class="lead-card__value">{{ '{:,.0f}'.format(deal_amount).replace(',', ' ') }} {{ currency_symbol }}</span>
               {% endif %}
             </div>
             {# 2) tarpeellisin taustatieto #}
@@ -593,7 +593,7 @@
   function formatEuro(amount) {
     const safe = Number.isFinite(amount) ? amount : 0;
     const formatted = Math.round(safe).toLocaleString('fi-FI');
-    return `${currencySymbol}${formatted}`;
+    return `${formatted} ${currencySymbol}`;
   }
 
   function getColumnSection(listEl) {

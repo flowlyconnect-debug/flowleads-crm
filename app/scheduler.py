@@ -480,6 +480,16 @@ def register_scheduler_jobs(scheduler: BlockingScheduler, app) -> None:
                     imported.get("matches", 0),
                     result.get("renamed", 0),
                 )
+                # a run that finds bulletins but keeps nothing used to log "executed
+                # successfully" (12/2026: expired data.stat.fi certificate)
+                if stats.get("no_region") or (stats["new"] and not stats["rows"] and stats.get("errors")):
+                    logger.warning(
+                        "Permit feed kept %s of %s new bulletin(s): %s without maakunta, %s feed error(s)",
+                        stats["rows"],
+                        stats["new"],
+                        stats.get("no_region", 0),
+                        stats.get("errors", 0),
+                    )
             except Exception:
                 db.session.rollback()
                 logger.exception("Permit feed import failed")
