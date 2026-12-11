@@ -152,7 +152,9 @@ Full design: `docs/ARKKITEHTUURI_KOHDEKATALOGI.md`. In short:
   (~130 municipalities) -> Ryhti building check (only kerros-/rivitalot) -> decision PDF "Toimenpide" /
   "Lisäselvitykset" -> keyword types -> taloyhtiö name (PRH by name, else the local `app/registry`: linked Ryhti
   building or the one company registered at the address; each daily run also names earlier unnamed targets) -> `import_listings(source="lupapiste")`. No personal data is
-  kept from the PDF. Scheduler job `permit_feed_import` only with `PERMIT_FEED_ENABLED=true`
+  kept from the PDF. The maakunta comes from the static kuntanumero table
+  `app/search/municipalities.py::MUNICIPALITY_CODES` (no network; update it when municipalities merge).
+  Scheduler job `permit_feed_import` only with `PERMIT_FEED_ENABLED=true`
   (`PERMIT_FEED_ORGANIZATIONS`, default all); by hand `flask import-permits [--kunta 091] [--dry-run]`.
   Tests: `tests/test_permit_feed.py` (network faked).
 - **Naming address-only targets** (`app/listings/naming.py`): scheduler job `listing_naming` (daily 05:45 UTC and 5 min

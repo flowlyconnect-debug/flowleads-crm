@@ -453,7 +453,7 @@
 
           <div class="lead-row__value{% if lead.deal_value is none %} lead-row__value--missing{% endif %}" role="cell">
             {% if lead.deal_value is not none %}
-            {{ currency_symbol }}{{ '{:,.0f}'.format(lead.deal_value|float).replace(',', ' ') }}
+            {{ '{:,.0f}'.format(lead.deal_value|float).replace(',', ' ') }} {{ currency_symbol }}
             {% else %}
             Ei arvioitu
             {% endif %}
@@ -473,7 +473,7 @@
       <span class="leads-footer__count">
         {{ pagination.total }} {{ 'liidi' if pagination.total == 1 else 'liidiä' }}
         {% if totals_ns.value > 0 %}
-        · tällä sivulla yhteensä <strong>{{ currency_symbol }}{{ '{:,.0f}'.format(totals_ns.value).replace(',', ' ') }}</strong>
+        · tällä sivulla yhteensä <strong>{{ '{:,.0f}'.format(totals_ns.value).replace(',', ' ') }} {{ currency_symbol }}</strong>
         {% endif %}
       </span>
       <span class="leads-footer__sort">
