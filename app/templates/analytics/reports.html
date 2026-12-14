@@ -272,6 +272,10 @@
 </div>
 {% endblock %}
 
+{% block vendor_scripts %}
+<script src="{{ url_for('static', filename='vendor/chart-4.4.1.umd.js') }}" defer></script>
+{% endblock %}
+
 {% block scripts %}
 {% if report_data and not range_error %}
 <script type="application/json" id="report-chart-data">

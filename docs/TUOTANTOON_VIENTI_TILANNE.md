@@ -643,6 +643,11 @@ Käyttäjän tehtävät (vaativat tilejä ja avaimia):
 0. **Aja `flask system-check`** Renderin Shellissä (tai avaa `/admin/system`): se kertoo kohdat 1–5 kerralla.
    Hinta on päätetty: kaikki 149 €/kk + alv (`app/billing/plans.py`).
 
+5c. ~~**Gunicornin säikeet**~~ tehty 14.12.2026: Start Command vaihdettu Renderin dashboardissa muotoon
+   `--workers 2 --threads 4 --worker-class gthread` (sama kuin `render.yaml`). Deploy live, health 200,
+   muisti käynnistyksen jälkeen ~140 Mt / 512 Mt. Render ei lue `render.yaml`-tiedostoa, joten jatkossakin
+   käynnistyskomennon muutokset tehdään dashboardissa.
+
 Claude voi tehdä:
 
 6. Tarkistaa klo 02 UTC jälkeen ajastimen lokista rivit `Scheduled backup starting` / `completed` / `failed`.
