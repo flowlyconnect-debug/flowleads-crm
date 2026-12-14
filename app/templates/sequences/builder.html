@@ -44,7 +44,7 @@
             {% endif %}
           </span>
         </div>
-        <p class="seq-subject-preview">{{ step.subject_template }}</p>
+        <p class="seq-subject-preview" title="{{ step.subject_template }}">{{ step.subject_template | template_preview }}</p>
         <div class="seq-step-actions">
           <button type="button" class="btn secondary btn-sm btn-edit-step" data-step-id="{{ step.id }}">Muokkaa</button>
           <button type="button" class="btn secondary btn-sm btn-move-up" title="Siirrä ylös">↑</button>

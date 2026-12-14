@@ -84,6 +84,30 @@ def test_sequences_list_page_renders(app, client):
     assert b"UI Seq" in response.data
 
 
+def test_sequences_list_shows_readable_placeholders(app, client):
+    ctx = _setup_org(app, "list-placeholders")
+    with app.app_context():
+        seq = SequenceService.create_sequence(
+            {"name": "Placeholder Seq", "is_active": False, "trigger_type": "manual"},
+            ctx["org_id"],
+            ctx["admin_id"],
+        )
+        SequenceService.add_step(
+            seq.id,
+            {
+                "order_index": 0,
+                "subject_template": "{{company}}: tuleva remontti ja aikataulu",
+                "body_html_template": "<p>x</p>",
+            },
+            ctx["org_id"],
+        )
+        db.session.commit()
+    _login(client, ctx["admin_email"])
+    html = client.get("/sequences").get_data(as_text=True)
+    assert "{{company}}" not in html
+    assert "[Taloyhtiö]: tuleva remontti ja aikataulu" in html
+
+
 def test_sequence_builder_page(app, client):
     ctx = _setup_org(app, "builder")
     seq_id = _create_sequence_with_step(app, ctx["org_id"], ctx["admin_id"])

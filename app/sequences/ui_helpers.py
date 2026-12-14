@@ -13,7 +13,7 @@ from app.sequences.models import (
     EmailSequenceSent,
     EmailSequenceStep,
 )
-from app.sequences.services import _ordered_steps, get_sequence_for_org
+from app.sequences.services import TEMPLATE_VAR_PATTERN, _ordered_steps, get_sequence_for_org
 
 TRIGGER_LABELS_FI = {
     "manual": "Manuaalinen",
@@ -32,6 +32,35 @@ ENROLLMENT_STATUS_LABELS_FI = {
 
 def trigger_label_fi(trigger_type: str) -> str:
     return TRIGGER_LABELS_FI.get(trigger_type, trigger_type)
+
+
+TEMPLATE_VAR_LABELS_FI = {
+    "first_name": "Etunimi",
+    "last_name": "Sukunimi",
+    "name": "Nimi",
+    "company": "Taloyhtiö",
+    "email": "Sähköposti",
+    "phone": "Puhelin",
+    "lead_id": "Liidi",
+    "taloyhtio": "Taloyhtiö",
+    "remonttityyppi": "Remonttityyppi",
+    "ajankohta": "Ajankohta",
+    "kaupunki": "Kaupunki",
+    "isannoitsija": "Isännöitsijä",
+    "yritys": "Oma yritys",
+}
+
+
+def template_preview_fi(text: str | None) -> str:
+    """Show ``{{company}}`` style placeholders as readable ``[Taloyhtiö]`` labels."""
+    if not text:
+        return ""
+
+    def replacer(match) -> str:
+        key = match.group(1)
+        return f"[{TEMPLATE_VAR_LABELS_FI.get(key, key)}]"
+
+    return TEMPLATE_VAR_PATTERN.sub(replacer, text)
 
 
 def enrollment_status_label_fi(status: str) -> str:
