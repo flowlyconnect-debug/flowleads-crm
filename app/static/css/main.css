@@ -4029,7 +4029,18 @@ body.modal-open {
 }
 
 .step-pill-delay { font-size: 10px; color: #9ca3af; font-weight: 600; }
-.step-pill-subject { font-size: 11px; color: #374151; font-weight: 500; margin: 2px 0; }
+.step-pill-subject {
+  font-size: 11px;
+  color: #374151;
+  font-weight: 500;
+  margin: 2px 0;
+  max-width: 220px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
 .step-pill-rate { font-size: 10px; color: #10b981; font-weight: 700; }
 .sequence-step-pill.step-cold .step-pill-rate { color: #ef4444; }
 

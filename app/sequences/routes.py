@@ -40,6 +40,8 @@ from app.sequences.ui_helpers import (
 
     sequence_stats,
 
+    template_preview_fi,
+
     trigger_label_fi,
 
 )
@@ -51,6 +53,8 @@ sequences_bp = Blueprint("sequences", __name__)
 from app.core.features import feature_guard  # noqa: E402
 
 sequences_bp.before_request(feature_guard("sequences"))
+
+sequences_bp.add_app_template_filter(template_preview_fi, "template_preview")
 
 
 

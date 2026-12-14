@@ -42,11 +42,12 @@
         <span class="seq-trigger-label">{{ row.trigger_label }}</span>
       </div>
       {% for step in steps %}
+      {% set subject = step.subject_template | template_preview %}
       <div class="seq-arrow">→</div>
       <div class="sequence-step-pill {% if step_open_rate is not none and step_open_rate > 50 %}step-hot{% elif step_open_rate is not none and step_open_rate < 20 %}step-cold{% endif %}"
-           title="Avausprosentti: {{ step_open_rate or 0 }}%">
-        <div class="step-pill-delay">+{{ step.delay_days }}pv{% if step.delay_hours %} {{ step.delay_hours }}h{% endif %}</div>
-        <div class="step-pill-subject">{{ step.subject_template[:25] }}{% if step.subject_template|length > 25 %}...{% endif %}</div>
+           title="{{ subject }}{% if step_open_rate is not none %} · Avausprosentti: {{ step_open_rate }}%{% endif %}">
+        <div class="step-pill-delay">{% if loop.first and not step.delay_days and not step.delay_hours %}Heti{% else %}+{{ step.delay_days }} pv{% if step.delay_hours %} {{ step.delay_hours }} h{% endif %}{% endif %}</div>
+        <div class="step-pill-subject">{{ subject }}</div>
         {% if step_open_rate is not none %}
         <div class="step-pill-rate">{{ step_open_rate }}% auki</div>
         {% endif %}
