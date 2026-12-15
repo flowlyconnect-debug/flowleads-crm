@@ -25,7 +25,7 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="next" value="offices">
           <a href="{{ url_for('admin.catalogue_offices_missing_csv') }}" class="btn btn-secondary">Lataa lista CSV:nä</a>
-          <input type="file" name="file" accept=".csv,text/csv" required aria-label="Täytetty toimistolista (CSV)" style="flex:0 1 340px;width:auto;margin-left:auto;">
+          <input type="file" name="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required aria-label="Täytetty toimistolista (Excel tai CSV)" style="flex:0 1 340px;width:auto;margin-left:auto;">
           <button type="submit" class="btn btn-primary">Tuo täytetty lista</button>
         </form>
         <p class="text-muted text-sm">

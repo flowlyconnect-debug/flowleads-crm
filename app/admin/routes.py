@@ -764,19 +764,20 @@ def registry_status():
 @require_role("superadmin")
 @require_2fa
 def catalogue_import():
-    """CSV import of listings from a source other than the Oikotie crawler."""
+    """CSV or Excel import of listings from a source other than the Oikotie crawler."""
     from app.core.audit import log_audit
+    from app.core.table_files import TableFileError, read_upload
     from app.listings.import_services import import_listings, parse_listing_csv
     from app.listings.services import ListingServiceError
 
     upload = request.files.get("file")
     if upload is None or not upload.filename:
-        flash("Valitse CSV-tiedosto.", "danger")
+        flash("Valitse tiedosto (Excel tai CSV).", "danger")
         return redirect(url_for("admin.catalogue_status"))
     try:
-        rows = parse_listing_csv(upload.read(5 * 1024 * 1024 + 1)[: 5 * 1024 * 1024])
+        rows = parse_listing_csv(read_upload(upload))
         result = import_listings(rows)
-    except ListingServiceError as exc:
+    except (ListingServiceError, TableFileError) as exc:
         db.session.rollback()
         flash(exc.message, "danger")
         return redirect(url_for("admin.catalogue_status"))
@@ -797,7 +798,7 @@ def catalogue_import():
         "success",
     )
     if result["errors"]:
-        shown = "; ".join(f"rivi {e['row'] + 1}: {e['error']}" for e in result["errors"][:8])
+        shown = "; ".join(f"rivi {rows[e['row'] - 1].line}: {e['error']}" for e in result["errors"][:8])
         more = len(result["errors"]) - 8
         flash(
             f"{len(result['errors'])} riviä ohitettiin. {shown}" + (f" (+{more} muuta)" if more > 0 else ""),
@@ -811,20 +812,22 @@ def catalogue_import():
 @require_role("superadmin")
 @require_2fa
 def catalogue_offices_import():
-    """CSV import of property management offices (isännöintitoimistot):
+    """CSV or Excel import of property management offices (isännöintitoimistot):
     business ID, address, switchboard, email and website for the office pages."""
     from app.core.audit import log_audit
+    from app.core.table_files import TableFileError, read_upload
     from app.listings.contacts import OfficeImportError, import_offices, parse_office_csv
 
     # the form on the "Isännöitsijöiden numerot" page comes back to that page
     back = url_for("admin.catalogue_offices" if request.form.get("next") == "offices" else "admin.catalogue_status")
     upload = request.files.get("file")
     if upload is None or not upload.filename:
-        flash("Valitse CSV-tiedosto.", "danger")
+        flash("Valitse tiedosto (Excel tai CSV).", "danger")
         return redirect(back)
     try:
-        result = import_offices(parse_office_csv(upload.read(5 * 1024 * 1024 + 1)[: 5 * 1024 * 1024]))
-    except OfficeImportError as exc:
+        rows = parse_office_csv(read_upload(upload))
+        result = import_offices(rows)
+    except (OfficeImportError, TableFileError) as exc:
         db.session.rollback()
         flash(exc.message, "danger")
         return redirect(back)
@@ -846,7 +849,7 @@ def catalogue_offices_import():
         "success",
     )
     if result["errors"]:
-        shown = "; ".join(f"rivi {e['row'] + 1}: {e['error']}" for e in result["errors"][:8])
+        shown = "; ".join(f"rivi {rows[e['row'] - 1].line}: {e['error']}" for e in result["errors"][:8])
         flash(f"{len(result['errors'])} riviä ohitettiin. {shown}", "warning")
     return redirect(back)
 

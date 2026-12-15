@@ -25,6 +25,7 @@ import io
 import re
 from datetime import datetime, timezone
 
+from app.core.table_files import TableFileError, read_table
 from app.extensions import db
 from app.listings.housing import fold, normalize_ytunnus
 
@@ -171,32 +172,17 @@ def office_for(name):
 
 
 def parse_office_csv(data: bytes) -> list[dict]:
-    if not data or not data.strip():
-        raise OfficeImportError("Tiedosto on tyhjä.")
+    """Rows of a CSV or Excel (.xlsx) office list (app/core/table_files.py)."""
     try:
-        text = data.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        text = data.decode("cp1252", errors="replace")
-    header_line = text.lstrip().splitlines()[0]
-    delimiter = max((";", ",", "\t"), key=header_line.count)
-    reader = csv.reader(io.StringIO(text), delimiter=delimiter)
-    header = next((row for row in reader if any(cell.strip() for cell in row)), None)
-    if header is None:
-        raise OfficeImportError("Tiedosto on tyhjä.")
-    columns = [_OFFICE_HEADERS.get(re.sub(r"[^a-z0-9]+", "_", fold(cell)).strip("_")) for cell in header]
+        _, columns, rows = read_table(
+            data, lambda cell: _OFFICE_HEADERS.get(re.sub(r"[^a-z0-9]+", "_", fold(cell)).strip("_"))
+        )
+    except TableFileError as exc:
+        raise OfficeImportError(exc.message) from exc
     if "name" not in columns:
         raise OfficeImportError("Tiedostosta puuttuu sarake 'isannointitoimisto'.")
-    rows = []
-    for cells in reader:
-        if not any(cell.strip() for cell in cells):
-            continue
-        row = {}
-        for column, cell in zip(columns, cells):
-            if column and cell.strip() and column not in row:
-                row[column] = cell.strip()
-        rows.append(row)
-        if len(rows) > MAX_OFFICE_ROWS:
-            raise OfficeImportError(f"Tiedostossa on yli {MAX_OFFICE_ROWS} riviä. Jaa se pienempiin osiin.")
+    if len(rows) > MAX_OFFICE_ROWS:
+        raise OfficeImportError(f"Tiedostossa on yli {MAX_OFFICE_ROWS} riviä. Jaa se pienempiin osiin.")
     return rows
 
 
