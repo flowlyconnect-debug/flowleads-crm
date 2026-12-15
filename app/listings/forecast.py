@@ -116,8 +116,12 @@ def done_renovations(text: str | None, *, now: datetime | None = None) -> dict[s
 
 
 def _listing_observations(listing: Listing) -> list[Observation]:
+    from app.listings.finished import is_finished
+
     observations = []
     for renovation in listing.renovations:
+        if is_finished(renovation):
+            continue  # not coming any more
         observations.append(
             Observation(
                 rtype=renovation.remonttityyppi,

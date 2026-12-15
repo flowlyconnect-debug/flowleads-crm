@@ -19,6 +19,12 @@ NOW = datetime(2026, 12, 3, tzinfo=timezone.utc)
 PIPE = "Putkiremontti"
 
 
+@pytest.fixture(autouse=True)
+def _only_this_rule(app, monkeypatch):
+    """The narrower rule (tests/test_finished_renovations.py) would exclude the same listing."""
+    monkeypatch.setitem(app.config, "FINISHED_RENOVATIONS_EXCLUDED", False)
+
+
 def _setup():
     org = create_organization("Vanhat vuodet Oy", "vanhat-vuodet")
     profile = SearchProfile(

@@ -18,6 +18,7 @@ import re
 import unicodedata
 
 from app.extensions import db
+from app.listings.finished import YEARS_RE, done_clause
 from app.listings.models import Listing, ListingRenovation
 
 VENTILATION = "Ilmanvaihdon puhdistus ja säätö"
@@ -140,7 +141,6 @@ _SQL_HINTS: dict[str, tuple[str, ...]] = {
     WINDOWS_DOORS: ("%ikkun%", "%ulko-ov%", "%ulkoov%", "%parvekeov%", "%oviremont%", "% ovien %", "% ovet %", "% ovia %"),
     APARTMENTS: ("%huoneisto%", "%asunto%", "%asunnoissa%", "%kylpyhuoneremont%", "%keittiöremont%", "%pintaremont%"),
 }
-_YEARS_RE = re.compile(r"(?<!\d)(20\d{2})(?:\s*[-–]\s*(20\d{2}))?(?!\d)")
 _SENTENCE_RE = re.compile(r"(?<=[.!?])\s+|\s*[|\n]\s*")
 _CLAUSE_RE = re.compile(r"[,;()]|\bsekä\b")
 
@@ -151,10 +151,21 @@ def _fold(value: str) -> str:
 
 
 def _timing(text: str) -> str:
-    match = _YEARS_RE.search(text)
-    if not match:
-        return ""
-    return f"{match.group(1)}-{match.group(2)}" if match.group(2) else match.group(1)
+    """The first year that is not that of other, finished work ("ikkunoiden
+    uusiminen (parvekkeet tehty 2024)") or a sum ("noin 2000 €")."""
+    for clause in _CLAUSE_RE.split(text):
+        if done_clause(clause):
+            continue
+        match = YEARS_RE.search(clause)
+        if match:
+            return f"{match.group(1)}-{match.group(2)}" if match.group(2) else match.group(1)
+    return ""
+
+
+def clause_names_type(clause: str, rtype: str) -> bool:
+    """The clause itself mentions work of the type."""
+    folded = _fold(clause)
+    return any(all(p.search(folded) for p in alt) for alt in _PATTERNS.get(rtype, ()))
 
 
 def find_text_types(text: str | None) -> dict[str, dict]:
@@ -167,6 +178,8 @@ def find_text_types(text: str | None) -> dict[str, dict]:
         if not sentence:
             continue
         for clause in _CLAUSE_RE.split(sentence):
+            if done_clause(clause):
+                continue  # "IV-kanavien puhdistus tehtiin 2014"
             folded = _fold(clause)
             for rtype, alternatives in _PATTERNS.items():
                 if rtype in found or not any(all(p.search(folded) for p in alt) for alt in alternatives):

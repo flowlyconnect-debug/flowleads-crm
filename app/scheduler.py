@@ -275,6 +275,7 @@ def register_scheduler_jobs(scheduler: BlockingScheduler, app) -> None:
     # prefilter also finds listings the exact patterns reject, and those were
     # re-read on every run.
     text_types_state = {"done": False}
+    finished_state = {"day": None}  # clean_finished_targets: once a day
 
     def run_listing_matching():
         """Rebuild matches for changed profiles. Matches then wait on the
@@ -325,6 +326,16 @@ def register_scheduler_jobs(scheduler: BlockingScheduler, app) -> None:
                 except Exception:
                     db.session.rollback()
                     logger.exception("Sharing office contacts failed")
+                today = datetime.now(timezone.utc).date()
+                if finished_state["day"] != today:
+                    from app.listings.finished import clean_finished_targets
+
+                    finished_state["day"] = today
+                    try:
+                        clean_finished_targets()  # waiting targets whose work is done or whose plan is over
+                    except Exception:
+                        db.session.rollback()
+                        logger.exception("Cleaning finished targets failed")
                 from app.listings.housing_registry import resolve_listings
 
                 resolve_listings()  # each listing to its taloyhtiö (one company across sources)
