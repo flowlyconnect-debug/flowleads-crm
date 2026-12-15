@@ -26,3 +26,21 @@ def test_text_type_backfill_runs_once_per_scheduler_start(app):
         run()
 
     assert backfill.call_count == 1
+
+
+def test_scheduler_frees_memory_after_each_job(app):
+    """The 512 MB scheduler worker was OOM-killed every 6-10 h: fewer pool
+    threads, a late job is run instead of skipped, and memory is released
+    after every job."""
+    import app.scheduler as sched
+
+    previous = sched._scheduler
+    sched._scheduler = None
+    try:
+        scheduler = sched.create_scheduler(app)
+        assert scheduler._executors["default"]._pool._max_workers == 4
+        assert scheduler._job_defaults["misfire_grace_time"] == 300
+        assert any(listener[0] is sched._release_memory for listener in scheduler._listeners)
+        sched._release_memory()  # no-op off glibc, must not raise
+    finally:
+        sched._scheduler = previous
