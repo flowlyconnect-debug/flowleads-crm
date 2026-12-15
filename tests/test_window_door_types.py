@@ -126,3 +126,58 @@ def test_older_facade_listing_gets_the_type_and_matches_a_window_profile(app):
         assert backfill_text_types() == 1
         assert {r.remonttityyppi for r in listing.renovations} == {FACADE, WINDOWS_DOORS}
         assert ListingMatch.query.filter_by(profile_id=profile.id, listing_id=listing.id).count() == 1
+
+
+def test_changing_the_profile_types_reclasses_kept_matches(app):
+    """A listing with a vague ventilation need and a planned window renovation:
+    matched for ventilation it is only a need (Tarve); after the profile is
+    switched to windows the same kept match must leave Tarve at once, not only
+    at the hourly refresh."""
+    from app.listings.housing import NEED_TIER
+    from app.listings.services import rematch_profile
+    from app.search.profile_services import update_profile
+
+    ventilation = "Ilmanvaihdon puhdistus ja säätö"
+    with app.app_context():
+        org = create_organization("Vaihtaja Oy", "vaihtaja")
+        db.session.flush()
+        profile = create_profile(org.id, name="P", remonttityyppi=ventilation, regions=["Uusimaa"], daily_lead_limit=0)
+        listing = Listing(
+            source="oikotie",
+            external_id="77",
+            maakunta="Uusimaa",
+            kaupunki="Espoo",
+            osoite="Testitie 77",
+            url="https://asunnot.oikotie.fi/myytavat-asunnot/espoo/77",
+            analysis_status="done",
+            first_seen_at=NOW,
+            last_seen_at=NOW,
+            published_at=NOW,
+        )
+        listing.renovations.append(
+            ListingRenovation(remonttityyppi=ventilation, confidence=90, stage="need", evidence="Ilmanvaihto edessä joskus.")
+        )
+        listing.renovations.append(
+            ListingRenovation(
+                remonttityyppi=WINDOWS_DOORS,
+                confidence=90,
+                stage="planned",
+                timing="2027",
+                timing_year=2027,
+                evidence="PTS: ikkunoiden uusiminen 2027.",
+            )
+        )
+        db.session.add(listing)
+        db.session.commit()
+
+        rematch_profile(profile)
+        match = ListingMatch.query.filter_by(profile_id=profile.id, listing_id=listing.id).one()
+        assert match.tier == NEED_TIER
+
+        update_profile(
+            profile, name="P", remonttityyppi=WINDOWS_DOORS, remonttityypit=[WINDOWS_DOORS], regions=["Uusimaa"], is_active=True
+        )
+        db.session.commit()
+        assert rematch_profile(profile) == 0  # nothing new: the same match is kept
+        db.session.refresh(match)
+        assert match.tier != NEED_TIER

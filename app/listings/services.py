@@ -856,7 +856,9 @@ def rematch_profile(profile: SearchProfile, *, now: datetime | None = None) -> i
 
     profile.needs_rematch = False
     db.session.commit()
-    if added:
+    # always: the kept matches were scored and classed with the profile's old
+    # renovation types (a type change left them all in Tarve until the hourly refresh)
+    if added or have:
         from app.listings.housing import refresh_scores
         from app.listings.target_services import release_targets
 
