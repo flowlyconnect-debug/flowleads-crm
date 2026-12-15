@@ -49,8 +49,8 @@ def test_recipients_by_audience_and_customer(app):
 def test_render_fills_the_company_and_escapes():
     subject, body_html, body_text = render("Hei {yritys}", "Rivi <b>1</b>\n\nToinen kappale", "Ensimmäinen Oy")
     assert subject == "Hei Ensimmäinen Oy"
-    assert "&lt;b&gt;1&lt;/b&gt;" in body_html and body_html.count("<p") == 3  # two paragraphs and the footer
-    assert body_text.startswith("Rivi <b>1</b>") and "FlowLeadsin asiakkaana" in body_text
+    assert "&lt;b&gt;1&lt;/b&gt;" in body_html and body_html.count("<p") == 2  # two paragraphs, no footer
+    assert body_text.startswith("Rivi <b>1</b>") and "FlowLeadsin asiakkaana" not in body_text
 
 
 @patch("app.email.services._mailgun_send")
