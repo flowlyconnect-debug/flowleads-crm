@@ -254,6 +254,31 @@ def register_cli(app):
         if not yes:
             click.echo("Aja uudelleen valitsimella --yes poistaaksesi pysyvästi.")
 
+    @app.cli.command("cleanup-data")
+    @click.option("--yes", is_flag=True, help="Actually clean up. Without it only the counts are shown.")
+    @with_appcontext
+    def cleanup_data_cmd(yes):
+        """Remove stale data; never touches leads or their targets (dry run by default)."""
+        from app.admin.data_cleanup import cleanup_stale_data
+        from app.core.audit import log_audit
+
+        try:
+            counts = cleanup_stale_data(dry_run=not yes)
+            if yes:
+                log_audit("stale_data_cleaned", target_type="system", metadata={"rows": counts})
+                db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
+
+        click.echo("Siivottu:" if yes else "Kuiva-ajo, mitään ei muutettu. Siivottaisiin:")
+        for what, n in counts.items():
+            click.echo(f"  {what}: {n}")
+        if not counts:
+            click.echo("  (ei mitään siivottavaa)")
+        if not yes:
+            click.echo("Aja uudelleen valitsimella --yes siivotaksesi.")
+
     @app.cli.command("name-listings")
     @click.option("--source", "sources", multiple=True, help="Only this source, e.g. import or lupapiste (repeatable).")
     @click.option("--dry-run", is_flag=True, help="Show what would be named, change nothing.")
