@@ -80,14 +80,12 @@ def render(subject: str, body: str, organization_name: str) -> tuple[str, str, s
         for part in text.replace("\r\n", "\n").split("\n\n")
         if part.strip()
     )
-    footer = "Saat tämän viestin FlowLeadsin asiakkaana. Voit vastata suoraan tähän viestiin."
     body_html = (
         "<div style='font-family:Arial,sans-serif;font-size:15px;line-height:1.55;color:#172033;max-width:600px;'>"
         f"{paragraphs}"
-        f"<p style='margin-top:24px;color:#526079;font-size:12px;'>{html.escape(footer)}</p>"
         "</div>"
     )
-    return subject, body_html, f"{text}\n\n--\n{footer}"
+    return subject, body_html, text
 
 
 def send_announcement(
