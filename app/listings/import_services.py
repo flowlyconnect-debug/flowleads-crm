@@ -21,6 +21,7 @@ import re
 import unicodedata
 from datetime import datetime
 
+from app.core.table_files import TableFileError, read_table
 from app.extensions import db
 from app.listings.housing import reconcile_company_key
 from app.listings.models import Listing
@@ -117,6 +118,14 @@ CSV_TEMPLATE_COLUMNS = (
 )
 
 _TEMPLATE_EXAMPLES = {"as oy esimerkkikatu 1", "as oy mallitie 5"}
+# everyday names people write in their own files (folded) -> renovation type
+_SHORT_TYPE_NAMES = {
+    "kattoremontti": "Katto- ja vesikattoremontti",
+    "vesikattoremontti": "Katto- ja vesikattoremontti",
+    "ikkunaremontti": "Ikkuna- ja oviremontti",
+    "oviremontti": "Ikkuna- ja oviremontti",
+    "linjasaneeraus": "Putkiremontti",
+}
 _REGIONS_BY_KEY: dict[str, str] = {}
 _TYPES_BY_KEY: dict[str, str] = {}
 
@@ -146,6 +155,8 @@ def _renovation_type(value) -> str | None:
             _TYPES_BY_KEY.setdefault(_fold(name.split("/")[0]), name)
         for old, new in RENAMED_REMONTTITYYPIT.items():
             _TYPES_BY_KEY.setdefault(_fold(old), new)
+        for short, name in _SHORT_TYPE_NAMES.items():
+            _TYPES_BY_KEY.setdefault(short, name)
     return _TYPES_BY_KEY.get(_fold(value))
 
 
@@ -193,46 +204,25 @@ def _confidence(value) -> int:
 
 
 def parse_listing_csv(data: bytes) -> list[dict]:
-    """Rows of a CSV export as dicts keyed by canonical column name. Accepts
-    comma, semicolon or tab separated files in UTF-8 or Windows-1252 (Excel)."""
-    if not data or not data.strip():
-        raise ListingServiceError("Tiedosto on tyhjä.")
+    """Rows of a CSV or Excel (.xlsx) file as dicts keyed by canonical column
+    name; file formats are handled in app/core/table_files.py."""
     try:
-        text = data.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        text = data.decode("cp1252", errors="replace")
+        header, columns, rows = read_table(data, lambda cell: _HEADER_TO_COLUMN.get(_header_key(cell)))
+    except TableFileError as exc:
+        raise ListingServiceError(exc.message) from exc
 
-    header_line = text.lstrip().splitlines()[0]
-    delimiter = max((";", ",", "\t"), key=header_line.count)
-    reader = csv.reader(io.StringIO(text), delimiter=delimiter)
-    try:
-        header = next(row for row in reader if any(cell.strip() for cell in row))
-    except StopIteration:
-        raise ListingServiceError("Tiedosto on tyhjä.") from None
-
-    columns = [_HEADER_TO_COLUMN.get(_header_key(cell)) for cell in header]
     if "maakunta" not in columns:
         if any(_header_key(cell) in ("isannointitoimisto", "toimisto") for cell in header):
             # an office list picked in the listing form: say where it belongs
             raise ListingServiceError(
                 "Tämä on isännöintitoimistojen lista, ei kohdetiedosto. Tuo se alempaa kohdasta Isännöintitoimistot (Tuo toimistot)."
             )
-        raise ListingServiceError("Tiedostosta puuttuu sarake 'maakunta'.")
+        found = ", ".join(cell[:40] for cell in header if cell)[:200]
+        raise ListingServiceError(f"Tiedostosta puuttuu sarake 'maakunta'. Löytyneet otsikot: {found}.")
     if "taloyhtio" not in columns and "osoite" not in columns:
         raise ListingServiceError("Tiedostosta puuttuu sarake 'taloyhtio' tai 'osoite'.")
-
-    rows: list[dict] = []
-    for cells in reader:
-        if not any(cell.strip() for cell in cells):
-            continue
-        row: dict = {}
-        for column, cell in zip(columns, cells):
-            # first matching column wins when two headers map to the same field
-            if column and cell.strip() and column not in row:
-                row[column] = cell.strip()
-        rows.append(row)
-        if len(rows) > MAX_IMPORT_ROWS:
-            raise ListingServiceError(f"Tiedostossa on yli {MAX_IMPORT_ROWS} riviä. Jaa se pienempiin osiin.")
+    if len(rows) > MAX_IMPORT_ROWS:
+        raise ListingServiceError(f"Tiedostossa on yli {MAX_IMPORT_ROWS} riviä. Jaa se pienempiin osiin.")
     if not rows:
         raise ListingServiceError("Tiedostossa ei ole yhtään riviä otsikon lisäksi.")
     return rows

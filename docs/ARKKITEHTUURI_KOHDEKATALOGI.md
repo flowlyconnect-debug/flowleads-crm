@@ -64,8 +64,9 @@ Katalogi ei ole sidottu Oikotiehen: kohteen voi tuoda mistä tahansa lähteestä
 (lisensoitu datasyöte, kumppanin vienti, oma selvitys). Tuodulla kohteella `listings.source` on jokin muu kuin
 `oikotie` (oletus `import`), ja siitä syntyvän liidin `source` on `import`.
 
-- **CSV** (superadmin): `/admin/catalogue` → *Tuo kohteita tiedostosta*. Mallitiedosto:
-  `/admin/catalogue/import-template.csv`. Erotin `;`, `,` tai sarkain; UTF-8 tai Windows-1252.
+- **CSV tai Excel (.xlsx)** (superadmin): `/admin/catalogue` → *Tuo kohteita tiedostosta*. Mallitiedosto:
+  `/admin/catalogue/import-template.csv`. Erotin `;`, `,` tai sarkain; UTF-8, UTF-16 tai Windows-1252.
+  Otsikkorivin yläpuolella saa olla otsikoita; virheilmoitusten rivinumero on tiedoston oma (`app/core/table_files.py`).
 - **API** (automaattinen syöte): `POST /api/v1/n8n/listings/import` `{source, listings:[…]}`, sama rivimuoto.
 - **Rivi, jolla on `remonttityyppi`** (yksi tai useampi, erotin `;`): tallennetaan analysoituna (varmuus 100, ellei
   `varmuus` anneta), täsmäytetään heti ja liidit syntyvät samassa kutsussa. Ei AI:ta eikä n8n:ää.
