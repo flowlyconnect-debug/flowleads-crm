@@ -655,6 +655,7 @@ def _best_renovation(
 
     if profile.timing_within_years is not None and current_app.config.get("PROFILE_TIMING_WINDOW_ENABLED", True):
         limit_year = now.year + int(profile.timing_within_years)
+    from app.listings.finished import is_finished
     from app.listings.housing import company_outlook
     from app.listings.stages import too_old
 
@@ -679,6 +680,8 @@ def _best_renovation(
             continue
         if limit_year is not None and renovation.timing_year is not None and renovation.timing_year > limit_year:
             continue
+        if is_finished(renovation, now=now):
+            continue  # done already, or the plan's last year has passed
         if strict and too_old(renovation, now):
             continue  # dated years back and not going on: most likely done
         if best is None or renovation.confidence > best.confidence:

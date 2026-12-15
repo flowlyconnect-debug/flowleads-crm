@@ -667,3 +667,15 @@ Suositeltavat, ei kiireelliset: oma domain (päivitä `APP_BASE_URL`), Postgresi
   `app/templates/auth/two_fa_setup.html`, `tests/test_auth_pages.py`) ja n8n-rakentaja (`n8n/README.md`,
   `n8n/tools/build_catalogue_workflows.py`, `tests/test_n8n_catalogue_e2e.py`). Käyttäjä pyysi jättämään ne.
 - Käyttäjä kirjoittaa suomeksi; vastaa suomeksi.
+
+## 15.12.2026: jo tehdyt ja päättyneet remontit pois Kohteista (haara `fix/vanhat-remontit`)
+
+- `app/listings/finished.py`: remontti ei ole kohde, jos teksti kertoo vain tehdystä työstä ("lämmönvaihdin uusittu
+  2007") tai suunnitelman **loppuvuosi** on ohi. Voimassa oleva suunnitelma ("2024-2028"), päätetty ja epäselvä jäävät.
+  Loppuvuosi vanhenee vasta seuraavan vuoden 1.7., joten vuodenvaihde ei poista kohteita.
+- Tekstitunnistus (`text_types.py`) ohittaa tehdyt työt eikä enää lue vuodeksi eurosummaa, kokouspäivää tai muun,
+  jo tehdyn työn vuotta.
+- Ajastin siivoaa kerran päivässä (`clean_finished_targets`); ensimmäinen ajo käynnistyksen jälkeen poistaa arviolta
+  29 kohdetta (65 asiakaskohtaista riviä) ja korjaa noin 33 remontin vuoden. Poistetut [profiili, kohde] -parit ovat
+  audit-lokin rivillä `finished_targets_removed`. Liideihin ja piilotettuihin ei kosketa.
+- Kytkin: `FINISHED_RENOVATIONS_EXCLUDED=false`. Vanha `PAST_RENOVATIONS_EXCLUDED` pysyy pois päältä.

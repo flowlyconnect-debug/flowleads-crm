@@ -168,6 +168,10 @@ class Config:
     # a profile change) it would delete targets customers already see, so it is
     # turned on only once that is decided (3.12.2026 it removed 140 at once).
     PAST_RENOVATIONS_EXCLUDED = os.environ.get("PAST_RENOVATIONS_EXCLUDED", "false").lower() in ("1", "true", "yes")
+    # A renovation the text says is done, or whose plan's last year has passed, is
+    # no target (app/listings/finished.py). Narrower than the rule above: a running
+    # plan ("2024-2028") and anything decided or unclear stays.
+    FINISHED_RENOVATIONS_EXCLUDED = os.environ.get("FINISHED_RENOVATIONS_EXCLUDED", "true").lower() in ("1", "true", "yes")
     # Asiakasseuranta's counters (app/core/usage.py)
     USAGE_TRACKING_ENABLED = os.environ.get("USAGE_TRACKING_ENABLED", "true").lower() in ("1", "true", "yes")
     # the daily e-mail to superadmins when a customer turns "Tarkista"
