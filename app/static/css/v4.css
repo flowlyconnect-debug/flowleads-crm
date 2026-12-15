@@ -511,6 +511,8 @@ h2 { letter-spacing: -0.2px; }
 .lead-focus__name { color: var(--color-text-primary) !important; font-size: 26px !important; font-weight: 600 !important; letter-spacing: -0.6px !important; }
 .lead-focus__person { color: var(--color-text-secondary) !important; font-size: 14px !important; }
 .lead-focus__facts, .lead-focus__facts .lead-stage { color: var(--color-text-secondary) !important; font-size: 13.5px !important; }
+.lead-focus__value { color: var(--color-text-primary) !important; }
+.lead-focus__value--missing { color: var(--color-text-secondary) !important; }
 .lead-focus__badges:empty { display: none; }
 .lead-focus__pts { grid-area: pts; }
 .lead-focus__next {

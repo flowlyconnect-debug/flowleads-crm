@@ -219,6 +219,30 @@ def test_configured_municipalities():
     assert pf.configured_municipalities({"PERMIT_FEED_ORGANIZATIONS": "91, 837-R"}) == ["091", "837"]
 
 
+
+def test_region_for_uses_the_static_table_without_network(monkeypatch):
+    """data.stat.fi's certificate expired on 8.12.2026 and every building was
+    skipped: the maakunta now comes from a table in the repo, never the network."""
+
+    def no_network(*args, **kwargs):
+        raise AssertionError("region_for must not open a connection")
+
+    monkeypatch.setattr(pf.urllib.request, "urlopen", no_network)
+    assert pf.region_for("091") == "Uusimaa" and pf.region_for("91") == "Uusimaa"
+    assert pf.region_for("837") == "Pirkanmaa" and pf.region_for("599") == "Pohjanmaa"
+    assert pf.region_for("478") is None  # Maarianhamina: Ahvenanmaa is not a FlowLeads region
+    assert pf.region_for("") is None
+    assert all(pf.region_for(code) for code in pf.LUPAPISTE_MUNICIPALITIES)
+
+
+def test_every_mainland_municipality_has_a_code():
+    from app.search.municipalities import MUNICIPALITIES_BY_REGION, MUNICIPALITY_CODES
+
+    names = {name for names in MUNICIPALITIES_BY_REGION.values() for name in names}
+    assert set(MUNICIPALITY_CODES.values()) == names
+    assert all(len(code) == 3 and code.isdigit() for code in MUNICIPALITY_CODES)
+
+
 # ----------------------------------------------------------------- end to end
 
 
@@ -387,3 +411,29 @@ def test_daily_run_names_earlier_targets_when_the_register_learns_them(app, fake
     assert facade.taloyhtio == "Asunto Oy Kirstinhovi" and facade.ytunnus == "8888888-8"
     assert facade.company_name_key  # grouped under the named taloyhtiö from now on
     assert pf.run_permit_feed(municipalities=["091"])["renamed"] == 0
+
+
+def test_buildings_without_maakunta_are_counted_and_the_job_warns(app, fake_network, monkeypatch):
+    import app.scheduler as scheduler_module
+    from app.scheduler import register_scheduler_jobs
+
+    warnings = []
+    monkeypatch.setattr(scheduler_module.logger, "warning", lambda msg, *args: warnings.append(msg % args))
+
+    monkeypatch.setattr(pf, "region_for", lambda code: None)
+    result = pf.run_permit_feed(municipalities=["091"], dry_run=True)
+    assert result["stats"]["rows"] == 0 and result["stats"]["no_region"] == 2
+
+    class Fake:
+        def __init__(self):
+            self.jobs = {}
+
+        def add_job(self, func, trigger, id, replace_existing, next_run_time=None):  # noqa: A002
+            self.jobs[id] = func
+
+    app.config["PERMIT_FEED_ENABLED"] = True
+    app.config["PERMIT_FEED_ORGANIZATIONS"] = "091"
+    scheduler = Fake()
+    register_scheduler_jobs(scheduler, app)
+    scheduler.jobs["permit_feed_import"]()
+    assert any("Permit feed kept 0 of 3 new bulletin(s): 2 without maakunta" in w for w in warnings)

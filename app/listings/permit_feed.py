@@ -38,7 +38,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from datetime import datetime
 from email.utils import parsedate_to_datetime
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -57,10 +57,6 @@ PERMIT_SOURCE = "lupapiste"
 FEED_URL = "https://kuulutukset.lupapiste.fi/rss/kuulutus"
 RYHTI_WFS = "https://paikkatiedot.ymparisto.fi/geoserver/ryhti_building/wfs"
 PRH_COMPANIES = "https://avoindata.prh.fi/opendata-ytj-api/v3/companies"
-STAT_KUNTA_MAAKUNTA = (
-    "https://data.stat.fi/api/classifications/v2/correspondenceTables/"
-    "kunta_1_{year}0101%23maakunta_1_{year}0101/maps?lang=fi&format=json"
-)
 USER_AGENT = "FlowLeads-permit-feed/1.0"
 _NS = "{https://www.lupapiste.fi/rss/extensions}"
 
@@ -74,28 +70,6 @@ LUPAPISTE_MUNICIPALITIES: tuple[str, ...] = tuple(
     742 746 747 748 791 753 758 765 777 832 834 837 846 849 857 858 859 892 895 908 092 915 922 931 934
     935 936 976 980""".split()
 )
-
-# Statistics Finland maakunta codes -> FINNISH_REGIONS (Ahvenanmaa 21 left out).
-MAAKUNNAT = {
-    "01": "Uusimaa",
-    "02": "Varsinais-Suomi",
-    "04": "Satakunta",
-    "05": "Kanta-Häme",
-    "06": "Pirkanmaa",
-    "07": "Päijät-Häme",
-    "08": "Kymenlaakso",
-    "09": "Etelä-Karjala",
-    "10": "Etelä-Savo",
-    "11": "Pohjois-Savo",
-    "12": "Pohjois-Karjala",
-    "13": "Keski-Suomi",
-    "14": "Etelä-Pohjanmaa",
-    "15": "Pohjanmaa",
-    "16": "Keski-Pohjanmaa",
-    "17": "Pohjois-Pohjanmaa",
-    "18": "Kainuu",
-    "19": "Lappi",
-}
 
 # Lupapiste toimenpideteksti -> worth a look? (lower-case substrings)
 _CANDIDATE_WORKS = (
@@ -392,25 +366,23 @@ def housing_company_building(buildings: list[dict]) -> dict | None:
 
 # --------------------------------------------------------------------------- regions
 
-_region_cache: dict[str, str] = {}
+_unknown_codes: set[str] = set()
 
 
 def region_for(kuntanumero: str) -> str | None:
-    if not _region_cache:
-        year = datetime.now(timezone.utc).year
-        for y in (year, year - 1):
-            try:
-                data = _get_json(STAT_KUNTA_MAAKUNTA.format(year=y))
-            except PermitFeedError as exc:
-                logger.warning("Municipality-region classification unavailable: %s", exc)
-                data = None
-            for item in data or []:
-                match = re.search(r"/maps/(\d{3})/(\d{2})", item if isinstance(item, str) else json.dumps(item))
-                if match and match.group(2) in MAAKUNNAT:
-                    _region_cache[match.group(1)] = MAAKUNNAT[match.group(2)]
-            if _region_cache:
-                break
-    return _region_cache.get(str(kuntanumero or "").zfill(3))
+    """The maakunta of a kuntanumero from the static table in
+    app/search/municipalities.py. Until 12/2026 this asked data.stat.fi on every
+    run; when its certificate expired (8.12.2026) every building was skipped and
+    each lookup retried for ~9 s. Unknown codes (Ahvenanmaa, a new merger) are
+    logged once per process."""
+    from app.search.municipalities import region_for_municipality_code
+
+    code = str(kuntanumero or "").strip().zfill(3)
+    region = region_for_municipality_code(code)
+    if region is None and code not in _unknown_codes:
+        _unknown_codes.add(code)
+        logger.warning("Permit feed: no maakunta for kuntanumero %s (update MUNICIPALITY_CODES?)", code)
+    return region
 
 
 # --------------------------------------------------------------------------- PRH
@@ -594,7 +566,17 @@ def collect_rows(municipalities: list[str], *, known_ids: set[str] | None = None
     """Fetch and enrich new renovation bulletins. Returns rows ready for
     import_listings plus counters. Pure data work, no database writes."""
     known_ids = known_ids or set()
-    stats = {"feeds": 0, "bulletins": 0, "candidates": 0, "new": 0, "housing": 0, "rows": 0, "named": 0, "errors": 0}
+    stats = {
+        "feeds": 0,
+        "bulletins": 0,
+        "candidates": 0,
+        "new": 0,
+        "housing": 0,
+        "no_region": 0,
+        "rows": 0,
+        "named": 0,
+        "errors": 0,
+    }
     candidates: list[dict] = []
     for code in municipalities:
         try:
@@ -626,6 +608,7 @@ def collect_rows(municipalities: list[str], *, known_ids: set[str] | None = None
             continue
         maakunta = region_for(b["kuntanumero"] or b["kiinteistotunnus"][:3])
         if not maakunta:
+            stats["no_region"] += 1
             continue
         stats["housing"] += 1
         details = fetch_pdf_details(b["pdf_url"])

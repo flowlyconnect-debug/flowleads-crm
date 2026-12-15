@@ -89,8 +89,9 @@
 
   function formatMoney(value) {
     return (
-      currency() +
-      new Intl.NumberFormat('fi-FI', { maximumFractionDigits: 0 }).format(Number(value))
+      new Intl.NumberFormat('fi-FI', { maximumFractionDigits: 0 }).format(Number(value)) +
+      ' ' +
+      currency()
     );
   }
 

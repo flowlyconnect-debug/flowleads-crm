@@ -58,7 +58,7 @@
         {% endif %}
         {# A missing estimate is not the same thing as zero. #}
         {% if lead.deal_value is not none %}
-        <span class="lead-focus__value">{{ currency_symbol }}{{ '{:,.0f}'.format(lead.deal_value|float).replace(',', ' ') }}</span>
+        <span class="lead-focus__value">{{ '{:,.0f}'.format(lead.deal_value|float).replace(',', ' ') }} {{ currency_symbol }}</span>
         {% endif %}
         {% if lead.created_at %}<span>Saapui {{ (lead.created_at|helsinki).strftime('%d.%m.%Y') }}</span>{% endif %}
         {% if lead.assignee %}<span class="truncate">Vastuu: {{ lead.assignee.email.split('@')[0] }}</span>{% endif %}
