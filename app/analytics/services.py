@@ -358,7 +358,14 @@ class AnalyticsService:
     @staticmethod
     def get_dashboard_extended_metrics(organization_id: int) -> dict:
         now = _utc_now()
-        active_leads = _lead_base(organization_id).filter(Lead.status == "active").all()
+        # Only the columns the metrics need: loading whole Lead rows (AI JSON,
+        # notes...) for every active lead made the dashboard slow.
+        active_leads = (
+            _lead_base(organization_id)
+            .filter(Lead.status == "active")
+            .with_entities(Lead.deal_value, Lead.close_probability, Lead.created_at)
+            .all()
+        )
         open_deals = len(active_leads)
 
         pipeline_value = Decimal("0")
@@ -379,6 +386,7 @@ class AnalyticsService:
         won_leads = (
             _lead_base(organization_id)
             .filter(Lead.status == "won")
+            .with_entities(Lead.created_at, Lead.updated_at, Lead.stage_changed_at)
             .all()
         )
         close_days: list[int] = []
@@ -416,23 +424,35 @@ class AnalyticsService:
         closed_values: list[float] = []
         won_counts: list[int] = []
 
-        for offset in range(months - 1, -1, -1):
-            month_dt = _add_months(_month_start(now), -offset)
-            start, end = _month_range_bounds(month_dt.year, month_dt.month)
-            rows = (
-                _lead_base(organization_id)
-                .filter(
-                    Lead.status == "won",
-                    _closed_at_column() >= start,
-                    _closed_at_column() <= end,
-                )
-                .all()
+        month_dts = [_add_months(_month_start(now), -offset) for offset in range(months - 1, -1, -1)]
+        bounds = [_month_range_bounds(m.year, m.month) for m in month_dts]
+        # One query for the whole range, bucketed here (was one query per month).
+        rows = (
+            _lead_base(organization_id)
+            .filter(
+                Lead.status == "won",
+                _closed_at_column() >= bounds[0][0],
+                _closed_at_column() <= bounds[-1][1],
             )
+            .with_entities(Lead.updated_at, Lead.stage_changed_at, Lead.deal_value)
+            .all()
+        )
+        totals = [0.0] * len(bounds)
+        counts = [0] * len(bounds)
+        for row in rows:
+            closed_at = _closed_at(row)
+            if closed_at is None:
+                continue
+            deal_value = row.deal_value
+            for idx, (start, end) in enumerate(bounds):
+                if start <= closed_at <= end:
+                    totals[idx] += float(deal_value or 0)
+                    counts[idx] += 1
+                    break
+        for idx, month_dt in enumerate(month_dts):
             labels.append(_month_label(month_dt))
-            closed_values.append(
-                float(sum((lead.deal_value or 0) for lead in rows))
-            )
-            won_counts.append(len(rows))
+            closed_values.append(totals[idx])
+            won_counts.append(counts[idx])
 
         return {
             "labels": labels,
@@ -454,6 +474,7 @@ class AnalyticsService:
         active_leads = (
             _lead_base(organization_id)
             .filter(Lead.status == "active")
+            .with_entities(Lead.created_at, Lead.deal_value)
             .all()
         )
         due_by_month: dict[str, float] = defaultdict(float)

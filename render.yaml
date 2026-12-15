@@ -12,7 +12,10 @@ services:
     region: frankfurt
     buildCommand: pip install -r requirements.txt
     # 2 workers: the starter plan has 512 MB RAM; 4 workers risked OOM restarts.
-    startCommand: flask db upgrade && gunicorn run:app --workers 2 --timeout 120 --bind 0.0.0.0:$PORT
+    # 4 threads per worker (gthread): a slow request no longer queues every other
+    # click behind it, at a few MB of extra memory. The scheduler runs as its own
+    # process (flask run-scheduler), so threads don't touch it.
+    startCommand: flask db upgrade && gunicorn run:app --workers 2 --threads 4 --worker-class gthread --timeout 120 --bind 0.0.0.0:$PORT
     # A deploy only goes live once this answers 200.
     healthCheckPath: /api/v1/health
     envVars:

@@ -516,9 +516,14 @@ def test_pages_load_libraries_from_our_own_origin(client, app):
     login_page = client.get("/auth/login").get_data(as_text=True)
     _login(client, email)
     dashboard = client.get("/dashboard").get_data(as_text=True)
-    for page in (login_page, dashboard):
+    reports = client.get("/reports").get_data(as_text=True)
+    pipeline = client.get("/leads/pipeline").get_data(as_text=True)
+    for page in (login_page, dashboard, reports, pipeline):
         for host in ("googleapis.com", "gstatic.com", "jsdelivr.net", "cdnjs.cloudflare.com"):
             assert host not in page
-    assert "/static/vendor/chart-4.4.1.umd.js" in dashboard
+    # Chart.js and Sortable load only on the pages that use them.
+    assert "/static/vendor/chart-4.4.1.umd.js" in reports
+    assert "/static/vendor/sortable-1.15.2.min.js" in pipeline
+    assert "chart-4.4.1" not in dashboard and "sortable-1.15.2" not in dashboard
     assert client.get("/static/vendor/inter.css").status_code == 200
     assert client.get("/static/vendor/fonts/inter-latin-400-normal.woff2").status_code == 200
