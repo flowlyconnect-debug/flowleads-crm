@@ -11,7 +11,7 @@ from app.core.audit import log_audit
 from app.extensions import db
 from app.search.models import SearchProfile
 from app.search.constants import DEFAULT_TIMING_YEARS
-from app.search.profile_services import SearchProfileServiceError, create_profile
+from app.search.profile_services import SearchProfileServiceError, create_profile, mark_service_area_chosen
 from app.users.models import Organization, User
 from app.users.services import UserServiceError, create_organization, create_user
 
@@ -125,10 +125,11 @@ def create_customer(
     types = clean_renovation_types(remonttityypit or ([remonttityyppi] if remonttityyppi else []))
     if not types:
         raise CustomerOnboardingError("Valitse vähintään yksi remonttityyppi.", "invalid_type")
-    # No region choice at onboarding: the customer sees the whole country and
-    # narrows the list on the Kohteet page (region / city filters).
+    # The form always asks the regions. Without them (scripts) the profile covers
+    # the whole country and Kohteet asks the customer where they work.
     from app.search.constants import ALL_FINLAND_REGION
 
+    area_chosen = bool(regions)
     regions = list(regions or []) or [ALL_FINLAND_REGION]
     search_profile_name = (search_profile_name or "").strip() or default_profile_name(types)
 
@@ -183,6 +184,8 @@ def create_customer(
             cities=cities,
             timing_within_years=DEFAULT_TIMING_YEARS,
         )
+        if area_chosen:
+            mark_service_area_chosen(organization.id)
         db.session.flush()
         from app.sequences.defaults import ensure_default_sequences
 

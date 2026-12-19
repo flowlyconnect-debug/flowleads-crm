@@ -1,0 +1,31 @@
+{# Where the customer works: maakunnat as checkboxes, the whole country as its own choice.
+   Read with profile_services.form_regions(). Nothing is ticked beforehand. #}
+{% macro service_area_choice(regions, chosen, mode='', grid_class='search-profiles-regions__grid', check_class='form-check') %}
+<div data-service-area>
+  <div class="{{ grid_class }}">
+    {% for region in regions %}
+    <label class="{{ check_class }}">
+      <input type="checkbox" name="regions" value="{{ region }}"{% if region in chosen %} checked{% endif %}>
+      {{ region }}
+    </label>
+    {% endfor %}
+  </div>
+  <label class="{{ check_class }}" style="margin-top:10px;">
+    <input type="checkbox" name="region_mode" value="all_finland"{% if mode == 'all_finland' %} checked{% endif %}>
+    Teemme urakoita koko Suomessa
+  </label>
+</div>
+<script>
+  (function () {
+    var box = document.currentScript.previousElementSibling;
+    var all = box.querySelector('input[name=region_mode]');
+    box.addEventListener('change', function (event) {
+      if (event.target === all && all.checked) {
+        box.querySelectorAll('input[name=regions]').forEach(function (input) { input.checked = false; });
+      } else if (event.target !== all && event.target.checked) {
+        all.checked = false;
+      }
+    });
+  })();
+</script>
+{% endmacro %}

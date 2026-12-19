@@ -303,7 +303,7 @@ täsmätään uudelleen (`forecast._rematch`).
 ## Kuratoidut kohteet: profiiliin sopivat, selitettyinä (18.11.2026)
 
 Kohteet-sivu näyttää sen, mikä sopii asiakkaan profiiliin, ei kiinteää määrää parhaita. Taloyhtiö näkyy, kun
-- sen remontti on asiakkaan urakka ja profiilin alueella (oletus Koko Suomi, asiakas rajaa suodattimilla),
+- sen remontti on asiakkaan urakka ja profiilin alueella (asiakas valitsee maakunnat kutsun hyväksyessään tai Kohteet-sivulla; Koko Suomi on oma valintansa),
 - remontti on **päätetty tai suunniteltu** ja
 - se alkaa profiilin aikaikkunassa (`SearchProfile.timing_within_years`, oletus 2 = tänä vuonna ja kahtena seuraavana,
   `DEFAULT_TIMING_YEARS`; tyhjä = ei rajaa; tuntematon vuosi ei sulje pois; vuoden vaihtuessa profiilit täsmätään

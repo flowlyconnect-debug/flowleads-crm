@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import settings_nav with context %}
+{% from "components/service_area.html" import service_area_choice %}
 {% block title %}Luo uusi asiakas — Hallinta{% endblock %}
 {% block content %}
 <div class="settings-page">
@@ -50,7 +51,13 @@
               </label>
               {% endfor %}
             </div>
-            <span class="form-helper">Valitse vähintään yksi. Asiakas näkee vain näiden urakoiden kohteet koko Suomesta ja rajaa alueen itse Kohteet-sivulla.</span>
+            <span class="form-helper">Valitse vähintään yksi. Asiakas näkee vain näiden urakoiden kohteet.</span>
+          </fieldset>
+
+          <fieldset style="margin-top:1rem;">
+            <legend class="form-label">Alue, jolla asiakas tekee urakoita</legend>
+            {{ service_area_choice(finnish_regions, form_data.get('regions', []), form_data.get('region_mode', '')) }}
+            <span class="form-helper">Kysy asiakkaalta ja valitse myös naapurimaakunnat, joihin hän lähtee töihin.</span>
           </fieldset>
 
           <label class="form-label" style="margin-top:1rem;">Hakuprofiilin nimi (valinnainen)
@@ -60,7 +67,7 @@
           </label>
 
           <input type="hidden" name="source" value="oikotie">
-          <p class="form-helper">Tarkemmat rajaukset (maakunnat, kaupungit, talotyyppi, rakennusvuosi) voi tarvittaessa säätää myöhemmin hakuprofiilin asetuksista.</p>
+          <p class="form-helper">Tarkemmat rajaukset (kaupungit, talotyyppi, rakennusvuosi) voi tarvittaessa säätää myöhemmin hakuprofiilin asetuksista.</p>
 
           <label class="form-check" style="margin-top:1rem;">
             <input type="checkbox" name="is_active" value="y"

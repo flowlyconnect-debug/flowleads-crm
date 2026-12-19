@@ -261,3 +261,12 @@
     grid-template-columns: 1fr;
   }
 }
+
+.lp-solo__fieldset legend { padding: 0; }
+
+.lp-solo__fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

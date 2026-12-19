@@ -133,7 +133,9 @@ def test_digest_email_lists_the_best_new_targets_without_contacts(app, monkeypat
     message = sent[0]
     listed = [n for n in range(1, 8) if f"As Oy Kooste {n}" in message.html]
     assert len(listed) == targets.DIGEST_TOP
-    assert "5 parasta uutta kohdetta" in message.html and "5 parasta uutta kohdetta" in message.body
+    assert "5 poimintaa uusista kohteista" in message.html
+    assert "7 uutta" not in message.html + message.body + message.subject  # the batch size is never told
+    assert message.html.count("/targets?target=") == message.body.count("/targets?target=") == targets.DIGEST_TOP
     assert f"As Oy Kooste {listed[0]}" in message.body
     # the email names the target and the reason, never the contact details
     for text in (message.html, message.body):
@@ -149,4 +151,4 @@ def test_digest_email_escapes_names(app, monkeypatch):
         _listing(1, taloyhtio="As Oy <b>Lihava</b>")
         assert targets.send_target_digests(now=NOW + timedelta(minutes=5)) == 1
     assert "<b>Lihava</b>" not in sent[0].html and "&lt;b&gt;Lihava&lt;/b&gt;" in sent[0].html
-    assert "Uudet kohteet" in sent[0].html
+    assert "1 uusi kohde" in sent[0].html

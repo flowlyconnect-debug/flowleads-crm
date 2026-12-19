@@ -76,7 +76,7 @@ def test_onboarding_needs_no_regions_and_takes_several_urakat(app):
         assert profile.is_active
 
 
-def test_invite_is_accepted_with_a_password_only(app):
+def test_invite_is_accepted_with_a_password_and_regions(app):
     with app.app_context():
         invite = create_invite(
             actor=_superadmin("inv"),
@@ -87,13 +87,13 @@ def test_invite_is_accepted_with_a_password_only(app):
         db.session.commit()
         assert invite.invite.types == [PIPE, ROOF]
         with patch("app.email.services.EmailService.send_onboarding_complete_email"):
-            accepted = accept_invite(invite.invite, password="brandnewpassword1")
+            accepted = accept_invite(invite.invite, password="brandnewpassword1", regions=["Pirkanmaa"])
         db.session.commit()
-        assert accepted.search_profile.regions == [ALL_FINLAND_REGION]
+        assert accepted.search_profile.regions == ["Pirkanmaa"]
         assert accepted.search_profile.wanted_types == [PIPE, ROOF]
 
 
-def test_invite_page_asks_no_regions(app, client):
+def test_invite_page_asks_the_regions_and_ticks_none(app, client):
     with app.app_context():
         result = create_invite(
             actor=_superadmin("invpage"),
@@ -104,8 +104,9 @@ def test_invite_page_asks_no_regions(app, client):
         db.session.commit()
         token = result.token
     html = client.get(f"/invite/{token}").get_data(as_text=True)
-    assert 'name="regions"' not in html and "Hakualueet" not in html
-    assert "koko Suomesta" in html
+    assert html.count('name="regions"') == 18 and 'value="all_finland"' in html
+    choices = html[html.index("data-service-area"):html.index("<script>", html.index("data-service-area"))]
+    assert "checked" not in choices
 
 
 def test_file_import_keeps_person_business_id_and_office(app):

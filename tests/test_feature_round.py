@@ -501,9 +501,14 @@ def test_digest_can_be_switched_off_from_the_targets_page(client, app):
         org, user = _org("digesttoggle")
         email, org_id = user.email, org.id
     _login(client, email)
-    assert client.post("/targets/digest", data={"enabled": "0"}).status_code == 302
+    assert client.post("/targets/digest", data={"mode": "off"}).status_code == 302
     with app.app_context():
         assert get_organization_settings(org_id).targets_digest_enabled is False
+    assert client.post("/targets/digest", data={"mode": "weekly"}).status_code == 302
+    assert client.post("/targets/digest", data={"mode": "hourly"}).status_code == 400
+    with app.app_context():
+        settings = get_organization_settings(org_id)
+        assert settings.targets_digest_enabled is True and settings.targets_digest_frequency == "weekly"
 
 
 # --- no third-party CDN --------------------------------------------------------------------
