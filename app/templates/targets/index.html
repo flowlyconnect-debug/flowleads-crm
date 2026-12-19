@@ -1,13 +1,14 @@
 {% extends "base.html" %}
 {% from "components/empty_state.html" import empty_state %}
 {% from "components/pts.html" import pts_cells %}
+{% from "components/service_area.html" import service_area_choice %}
 {% block title %}Kohteet — FlowLeads{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/targets.css') }}">
 {% endblock %}
 {% block content %}
 {% set is_hidden_tab = tab == 'hidden' %}
-{% set filtered = search or profile_id or filters %}
+{% set filtered = search or profile_id or filters or target_id %}
 {% set filter_args = {} %}
 {% for key, value in filters.items() %}{% set _ = filter_args.update({key: value}) %}{% endfor %}
 {% macro tab_url(name) -%}
@@ -51,6 +52,22 @@
       <a class="btn btn-secondary btn-sm" href="{{ url_for('leads.list_leads', **org_query) }}">Liidit</a>
     </div>
   </header>
+
+  {% if ask_service_area %}
+  {# Asked once: the profiles cover the whole country and nobody has said where the customer works. #}
+  <form method="post" class="targets-area" action="{{ url_for('targets.service_area', **org_query) }}" data-testid="service-area">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h2 class="targets-area__title">Millä alueella teette urakoita?</h2>
+    <p class="targets-area__text">Lista näyttää nyt kohteita koko Suomesta. Valitse maakunnat, joissa käytte töissä, myös naapurimaakunnat. Sen jälkeen lista ja kooste näyttävät vain niiden kohteet.</p>
+    {{ service_area_choice(finnish_regions, []) }}
+    <button type="submit" class="btn btn-primary btn-sm">Tallenna alue</button>
+  </form>
+  {% endif %}
+
+  {% if target_id %}
+  <p class="targets-area__text" data-testid="single-target">{{ 'Näet yhden kohteen koosteesta.' if rows else 'Tämä kohde ei ole enää listalla: se on siirretty liideihin, piilotettu tai poistunut.' }}
+    <a href="{{ tab_url('available') }}">Näytä kaikki kohteet</a></p>
+  {% endif %}
 
   <div class="leads-work">
     <div class="leads-toolbar" role="toolbar" aria-label="Kohdelistan työkalupalkki">
@@ -437,9 +454,13 @@
     {% if can_edit_profiles and not is_hidden_tab %}
     <form method="post" class="targets-digest" action="{{ url_for('targets.digest_setting', **org_query) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <input type="hidden" name="enabled" value="{{ '0' if digest_enabled else '1' }}">
-      <span>Päiväkooste uusista kohteista (ilmoitus ja sähköposti aamuisin): <strong>{{ 'päällä' if digest_enabled else 'pois päältä' }}</strong></span>
-      <button type="submit" class="btn btn-ghost btn-sm">{{ 'Kytke pois' if digest_enabled else 'Kytke päälle' }}</button>
+      <label for="targets-digest-mode">Kooste uusista kohteista (ilmoitus ja sähköposti kaikille käyttäjille)</label>
+      <select id="targets-digest-mode" name="mode" class="form-input" style="width:auto;" onchange="this.form.submit()">
+        <option value="daily"{% if digest_mode == 'daily' %} selected{% endif %}>joka aamu</option>
+        <option value="weekly"{% if digest_mode == 'weekly' %} selected{% endif %}>maanantaisin</option>
+        <option value="off"{% if digest_mode == 'off' %} selected{% endif %}>ei koostetta</option>
+      </select>
+      <noscript><button type="submit" class="btn btn-ghost btn-sm">Tallenna</button></noscript>
     </form>
     {% endif %}
   </div>

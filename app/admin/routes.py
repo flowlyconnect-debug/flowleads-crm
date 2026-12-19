@@ -9,7 +9,8 @@ from app.admin.onboarding_services import CustomerOnboardingError, create_custom
 from app.admin.services import list_customers_summary
 from app.core.permissions import require_2fa, require_role
 from app.extensions import db
-from app.search.constants import REMONTTITYYPIT
+from app.search.constants import FINNISH_REGIONS, REMONTTITYYPIT
+from app.search.profile_services import form_regions
 from app.search.models import SearchProfile
 from app.users.services import UserServiceError, create_organization
 
@@ -442,6 +443,7 @@ def create_customer_route():
         return render_template(
             "admin/customer_onboarding.html",
             remonttityypit=REMONTTITYYPIT,
+            finnish_regions=FINNISH_REGIONS,
             form_data={},
         )
 
@@ -453,11 +455,15 @@ def create_customer_route():
         "temporary_password": request.form.get("temporary_password", "").strip(),
         "search_profile_name": request.form.get("search_profile_name", "").strip(),
         "remonttityypit": [t.strip() for t in types if t.strip()],
+        "regions": form_regions(request.form),
+        "region_mode": request.form.get("region_mode", ""),
         "source": (request.form.get("source") or "oikotie").strip(),
         "is_active": request.form.get("is_active") == "y",
     }
 
     try:
+        if not form_data["regions"]:
+            raise CustomerOnboardingError("Valitse alue, jolla asiakas tekee urakoita.", "missing_regions")
         result = create_customer(
             actor=current_user,
             organization_name=form_data["organization_name"],
@@ -466,6 +472,7 @@ def create_customer_route():
             admin_name=form_data["admin_name"] or None,
             search_profile_name=form_data["search_profile_name"] or None,
             remonttityypit=form_data["remonttityypit"],
+            regions=form_data["regions"],
             source=form_data["source"],
             is_active=form_data["is_active"],
         )
@@ -476,6 +483,7 @@ def create_customer_route():
         return render_template(
             "admin/customer_onboarding.html",
             remonttityypit=REMONTTITYYPIT,
+            finnish_regions=FINNISH_REGIONS,
             form_data=form_data,
         )
 

@@ -487,6 +487,7 @@ def list_targets(
     page: int = 1,
     per_page: int = PER_PAGE,
     segment: str | None = None,
+    target_id: int | None = None,
 ):
     """Paginated targets, newest listings first. Items are ListingMatch rows
     with `listing`, its renovations and `profile` loaded."""
@@ -498,6 +499,12 @@ def list_targets(
         )
         .filter(ListingMatch.id.in_(_visible_match_ids(organization_id, status, profile_id=profile_id, segment=segment)))
     )
+    if target_id:
+        # a link from the digest: that target (or the row its housing company shows as)
+        own = db.session.query(ListingMatch.listing_id).filter(
+            ListingMatch.id == target_id, ListingMatch.organization_id == organization_id
+        )
+        query = query.filter(_company_wide(own))
     term = " ".join((search or "").split())
     if term:
         like = f"%{term}%"
@@ -1210,38 +1217,93 @@ def count_new_targets(organization_id: int, since: datetime) -> int:
 
 
 DIGEST_TOP = 5
+DIGEST_FREQUENCIES = ("daily", "weekly")
+_WEEKLY_DIGEST_WEEKDAY = 0  # Monday
+
+
+def _has_phone_clause():
+    """A number the customer can call about the housing company: the property
+    manager's or the board chair's."""
+
+    def filled(column):
+        return func.length(func.trim(func.coalesce(column, ""))) > 0
+
+    return or_(filled(Listing.isannoitsija_puh), filled(Listing.hallitus_pj_puh))
 
 
 def new_target_rows(organization_id: int, since: datetime, limit: int = DIGEST_TOP) -> list[dict]:
     """The best of the targets that became visible after `since`, one row per
-    housing company, as Kohteet rows (for the digest email)."""
-    matches = (
-        ListingMatch.query.filter(
+    housing company, as Kohteet rows (for the digest email): the ones with a
+    phone number first, then by score."""
+    new = (
+        ListingMatch.query.join(Listing, Listing.id == ListingMatch.listing_id)
+        .options(contains_eager(ListingMatch.listing))
+        .filter(
             ListingMatch.id.in_(_visible_match_ids(organization_id, "pending", segment="main")),
             ListingMatch.released_at > since,
         )
         .order_by(ListingMatch.score.is_(None), ListingMatch.score.desc(), ListingMatch.id.asc())
-        .limit(limit * 6)
-        .all()
     )
+    with_phone = _company_wide(db.session.query(Listing.id).filter(_has_phone_clause()))
     seen: set = set()
-    picked = []
-    for match in matches:
-        group = company_group(match.listing)
-        if group in seen:
-            continue
-        seen.add(group)
-        picked.append(match)
+    picked: list[ListingMatch] = []
+    for query in (new.filter(with_phone), new.filter(~with_phone)):
         if len(picked) >= limit:
             break
+        for match in query.limit(limit * 6).all():
+            group = company_group(match.listing)
+            if group in seen:
+                continue
+            seen.add(group)
+            picked.append(match)
+            if len(picked) >= limit:
+                break
     return target_rows(organization_id, picked, organization_wanted_types(organization_id), with_fit=False)
 
 
+def row_has_phone(row: dict) -> bool:
+    """Whether a Kohteet row has a number to call (same rule as the digest's order)."""
+    return any(
+        (getattr(listing, field, None) or "").strip()
+        for listing in row["company_listings"]
+        for field in ("isannoitsija_puh", "hallitus_pj_puh")
+    )
+
+
+def digest_due(frequency: str, now: datetime) -> bool:
+    """The job runs every morning; a weekly digest goes out on Mondays."""
+    from zoneinfo import ZoneInfo
+
+    return frequency != "weekly" or now.astimezone(ZoneInfo("Europe/Helsinki")).weekday() == _WEEKLY_DIGEST_WEEKDAY
+
+
+def _digest_texts(new_count: int, rows: list[dict]) -> tuple[str, str]:
+    """Title and first sentence. The size of a big batch is never told: a
+    customer cannot act on "812 uutta kohdetta", only on the few listed."""
+    if new_count == 1:
+        title = "1 uusi kohde"
+    elif new_count <= DIGEST_TOP or not rows:
+        title = f"{new_count} uutta kohdetta" if new_count <= DIGEST_TOP else "Uusia kohteita"
+    else:
+        title = f"{len(rows)} poimintaa uusista kohteista"
+    callable_count = sum(1 for row in rows if row_has_phone(row))
+    if not rows:
+        message = "Kohteet-sivulla on uusia kohteita."
+    elif callable_count == len(rows):
+        message = "Puhelinnumero on tiedossa." if len(rows) == 1 else "Puhelinnumero on tiedossa kaikissa."
+    elif callable_count:
+        where = "yhdessä kohteessa" if callable_count == 1 else f"{callable_count} kohteessa"
+        message = f"Puhelinnumero on tiedossa {where}."
+    else:
+        message = "Puhelinnumeroa ei ole vielä tiedossa."
+    return title, message
+
+
 def send_target_digests(*, now: datetime | None = None) -> int:
-    """Tell each organization's users how many new targets arrived since the
-    last digest: an in-app notification for everyone and one email per user.
-    Organizations with nothing new, or with the digest switched off, get
-    nothing. Returns the number of organizations notified."""
+    """Tell each organization's users about the new targets since the last
+    digest: an in-app notification for everyone and one email per user, daily
+    or on Mondays. Organizations with nothing new, or with the digest switched
+    off, get nothing. Returns the number of organizations notified."""
     from datetime import timedelta
 
     from flask import current_app
@@ -1257,13 +1319,15 @@ def send_target_digests(*, now: datetime | None = None) -> int:
         settings = get_organization_settings(organization.id)
         if not settings.targets_digest_enabled or targets_locked(organization.id):
             continue
-        since = settings.targets_digest_sent_at or (now - timedelta(days=1))
+        frequency = settings.targets_digest_frequency
+        if not digest_due(frequency, now):
+            continue
+        since = settings.targets_digest_sent_at or (now - timedelta(days=7 if frequency == "weekly" else 1))
         if since.tzinfo is None:
             since = since.replace(tzinfo=now.tzinfo)
         new_count = count_new_targets(organization.id, since)
         if not new_count:
             continue
-        total = count_targets(organization.id)
         users = User.query.filter(
             User.organization_id == organization.id,
             User.is_active.is_(True),
@@ -1271,11 +1335,13 @@ def send_target_digests(*, now: datetime | None = None) -> int:
         ).all()
         if not users:
             continue
-        title = "1 uusi kohde" if new_count == 1 else f"{new_count} uutta kohdetta"
-        message = (
-            f"Hakuprofiiliisi osui {title.lower()}. Kohteet-sivulla odottaa yhteensä "
-            f"{total} {'kohde' if total == 1 else 'kohdetta'}."
-        )
+        try:
+            top = new_target_rows(organization.id, since)
+        except Exception:  # the list is an extra: the digest still goes out
+            current_app.logger.exception("Target digest list failed for org %s", organization.id)
+            db.session.rollback()
+            top = []
+        title, message = _digest_texts(new_count, top)
         for user in users:
             NotificationService.create(
                 user_id=user.id,
@@ -1285,12 +1351,7 @@ def send_target_digests(*, now: datetime | None = None) -> int:
                 message=message,
                 link="/targets",
             )
-        try:
-            top = new_target_rows(organization.id, since)
-        except Exception:  # the list is an extra: the count still goes out
-            current_app.logger.exception("Target digest list failed for org %s", organization.id)
-            db.session.rollback()
-            top = []
+        settings = get_organization_settings(organization.id)
         settings.targets_digest_sent_at = now
         db.session.commit()
         notified += 1
@@ -1302,15 +1363,17 @@ def send_target_digests(*, now: datetime | None = None) -> int:
 
 
 def _email_target_digest(app, organization, users, title: str, message: str, rows=(), new_count: int = 0) -> None:
-    """The count and, under it, the best new targets by name with the reason
-    each is on the list. No contact details: those stay behind the login."""
+    """The best new targets by name, each a link to that target on Kohteet,
+    with the reason it is listed and whether a number is known. No contact
+    details: those stay behind the login."""
     from flask_mail import Message
     from markupsafe import escape
 
     from app.email.services import send_system_message
+    from app.search.profile_services import needs_service_area
 
     base_url = (app.config.get("APP_BASE_URL") or "").rstrip("/")
-    link = f"{base_url}/targets" if base_url else "/targets"
+    link = f"{base_url}/targets"
     recipients = [user.email for user in users if user.email]
     if not recipients:
         return
@@ -1318,29 +1381,41 @@ def _email_target_digest(app, organization, users, title: str, message: str, row
     items_html = ""
     items_text = ""
     if rows:
-        heading = "Uudet kohteet" if len(rows) >= new_count else f"{len(rows)} parasta uutta kohdetta"
-        items_html = f"<p style='margin:16px 0 6px;font-weight:600;'>{heading}</p><ol style='margin:0;padding-left:20px;'>"
-        items_text = f"\n\n{heading}:\n"
+        items_html = "<ol style='margin:16px 0 0;padding-left:20px;'>"
+        items_text = "\n\n"
         for index, row in enumerate(rows, start=1):
             place = row.get("location") or ""
             why = row.get("why") or ""
+            target_link = f"{link}?target={row['match'].id}"
+            phone = "Puhelinnumero tiedossa" if row_has_phone(row) else "Ei puhelinnumeroa"
+            color = "#166534" if row_has_phone(row) else "#6B7280"
             items_html += (
-                f"<li style='margin:0 0 10px;'><strong>{escape(row['title'])}</strong>"
+                f"<li style='margin:0 0 12px;'><a href='{escape(target_link)}' style='color:#6846DC;font-weight:600;'>"
+                f"{escape(row['title'])}</a>"
                 + (f" <span style='color:#6B7280;'>{escape(place)}</span>" if place else "")
                 + (f"<br>{escape(why)}" if why else "")
-                + "</li>"
+                + f"<br><span style='color:{color};'>{phone}</span></li>"
             )
-            items_text += f"{index}. {row['title']}" + (f", {place}" if place else "") + (f"\n   {why}" if why else "") + "\n"
+            items_text += (
+                f"{index}. {row['title']}" + (f", {place}" if place else "") + (f"\n   {why}" if why else "")
+                + f"\n   {phone}\n   {target_link}\n"
+            )
         items_html += "</ol>"
+    area_html = area_text = ""
+    if needs_service_area(organization.id):
+        area = "Kohteet tulevat nyt koko Suomesta. Valitse toiminta-alueenne Kohteet-sivulla, niin saat vain oman alueen kohteet."
+        area_html = f"<p>{area}</p>"
+        area_text = f"\n{area}\n"
     html = (
         "<div style='font-family:Inter,Arial,sans-serif;color:#111827;'>"
         f"<h2 style='margin:0 0 8px;'>{title}</h2>"
         f"<p>{message}</p>"
-        f"{items_html}"
+        f"{items_html}{area_html}"
         f"<p style='margin:20px 0;'><a href='{link}' style='background:#6846DC;color:#fff;"
         "padding:10px 18px;border-radius:6px;text-decoration:none;'>Avaa Kohteet</a></p>"
         "<p style='color:#6B7280;font-size:12px;'>Saat tämän viestin, koska organisaatiollasi on "
-        "FlowLeadsin päiväkooste päällä. Koosteen voi kytkeä pois Kohteet-sivulta.</p>"
+        "FlowLeadsin kohdekooste päällä. Ylläpitäjä voi vaihtaa sen viikoittaiseksi tai kytkeä sen pois "
+        "Kohteet-sivun alareunasta.</p>"
         "</div>"
     )
     send_system_message(
@@ -1348,7 +1423,7 @@ def _email_target_digest(app, organization, users, title: str, message: str, row
             subject=f"FlowLeads: {title} ({organization.name})",
             recipients=recipients,
             html=html,
-            body=f"{message}{items_text}\n\nAvaa Kohteet: {link}",
+            body=f"{message}{items_text}{area_text}\n\nAvaa Kohteet: {link}",
         )
     )
 

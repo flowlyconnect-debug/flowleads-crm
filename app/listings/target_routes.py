@@ -10,6 +10,7 @@ from app.core.audit import log_audit
 from app.core.tenant import org_query_suffix, resolve_organization_id
 from app.extensions import db
 from app.listings.target_services import (
+    DIGEST_FREQUENCIES,
     SavedSearchError,
     get_saved_search,
     list_saved_searches,
@@ -35,7 +36,14 @@ from app.listings.target_services import (
     target_rows,
     transfer_targets,
 )
-from app.search.profile_services import list_profiles
+from app.search.constants import ALL_FINLAND_REGION, FINNISH_REGIONS
+from app.search.profile_services import (
+    SearchProfileServiceError,
+    form_regions,
+    list_profiles,
+    needs_service_area,
+    set_service_area,
+)
 
 targets_bp = Blueprint("targets", __name__, url_prefix="/targets")
 
@@ -249,6 +257,7 @@ def index():
             organization_id=organization_id,
             org_query=org_query_suffix(organization_id),
         )
+    target_id = request.args.get("target", type=int)
     pagination = list_targets(
         organization_id,
         status=TABS[tab],
@@ -257,6 +266,7 @@ def index():
         filters=filters,
         page=request.args.get("page", 1, type=int) or 1,
         segment=TAB_SEGMENTS[tab],
+        target_id=target_id,
     )
     if not pagination.items and pagination.total and pagination.page > 1:
         # the last page emptied out (everything on it was moved or hidden)
@@ -288,7 +298,10 @@ def index():
         )
     from app.tasks.settings import get_organization_settings
 
-    digest_enabled = get_organization_settings(organization_id).targets_digest_enabled
+    settings = get_organization_settings(organization_id)
+    digest_mode = settings.targets_digest_frequency if settings.targets_digest_enabled else "off"
+    can_edit_profiles = current_user.role in ("admin", "superadmin")
+    ask_service_area = can_edit_profiles and tab == "available" and not target_id and needs_service_area(organization_id)
     db.session.commit()  # the settings row is created on first use
     # targets that matched within the last day carry an "uusi" badge
     from datetime import timedelta, timezone
@@ -318,7 +331,10 @@ def index():
             (s.id for s in saved_searches if (s.params or {}) == current_params and current_params), None
         ),
         new_ids=new_ids,
-        digest_enabled=digest_enabled,
+        digest_mode=digest_mode,
+        ask_service_area=ask_service_area,
+        finnish_regions=FINNISH_REGIONS,
+        target_id=target_id,
         filters=filters,
         filter_options=target_filter_options(organization_id, TABS[tab], filters, segment=TAB_SEGMENTS[tab]),
         sort_options=SORT_OPTIONS,
@@ -342,7 +358,7 @@ def index():
         waiting=waiting_summary(organization_id, TAB_SEGMENTS[tab]) if TABS[tab] == "pending" else {"queued": 0, "below": 0},
         organization_id=organization_id,
         org_query=org_query_suffix(organization_id),
-        can_edit_profiles=current_user.role in ("admin", "superadmin"),
+        can_edit_profiles=can_edit_profiles,
         customer_locked=customer_locked,
         rule=_profile_rule(profiles, wanted_types),
     )
@@ -550,21 +566,64 @@ def toggle_search_notify_route(search_id: int):
 
 @targets_bp.route("/digest", methods=["POST"])
 def digest_setting():
-    """Switch the daily "new targets" summary on or off for the organization."""
+    """How often the organization gets the summary of new targets: daily,
+    weekly (Mondays) or never."""
     if current_user.role not in ("admin", "superadmin"):
         abort(403)
     from app.tasks.settings import get_organization_settings
 
     organization_id = resolve_organization_id()
     settings = get_organization_settings(organization_id)
-    settings.targets_digest_enabled = request.form.get("enabled") == "1"
+    mode = request.form.get("mode")
+    if mode not in (*DIGEST_FREQUENCIES, "off"):
+        abort(400)
+    settings.targets_digest_enabled = mode != "off"
+    if mode != "off":
+        settings.targets_digest_frequency = mode
     db.session.commit()
     flash(
-        "Päiväkooste uusista kohteista on päällä."
-        if settings.targets_digest_enabled
-        else "Päiväkooste uusista kohteista on pois päältä.",
+        {
+            "daily": "Kooste uusista kohteista tulee joka aamu, kun uutta on.",
+            "weekly": "Kooste uusista kohteista tulee maanantaisin, kun uutta on.",
+            "off": "Kooste uusista kohteista on pois päältä.",
+        }[mode],
         "success",
     )
+    return _back(organization_id)
+
+
+@targets_bp.route("/service-area", methods=["POST"])
+def service_area():
+    """The regions the customer works in, asked once on Kohteet when the
+    profiles still cover the whole country."""
+    if current_user.role not in ("admin", "superadmin"):
+        abort(403)
+    from app.core.audit import log_audit
+
+    organization_id = resolve_organization_id()
+    regions = form_regions(request.form)
+    if not regions:
+        flash("Valitse vähintään yksi maakunta tai koko Suomi.", "warning")
+        return _back(organization_id)
+    try:
+        changed = set_service_area(organization_id, regions)
+    except SearchProfileServiceError as exc:
+        db.session.rollback()
+        flash(exc.message, "danger")
+        return _back(organization_id)
+    log_audit(
+        "service_area_chosen",
+        user_id=current_user.id,
+        organization_id=organization_id,
+        target_type="organization",
+        target_id=organization_id,
+        metadata={"regions": regions, "search_profile_ids": [p.id for p in changed]},
+    )
+    db.session.commit()
+    if regions == [ALL_FINLAND_REGION]:
+        flash("Näet kohteet koko Suomesta. Voit rajata alueen myöhemmin asetusten hakuprofiileissa.", "success")
+    else:
+        flash(f"Toiminta-alue tallennettu: {', '.join(regions)}. Lista päivittyy noin 10 minuutissa.", "success")
     return _back(organization_id)
 
 

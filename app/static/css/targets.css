@@ -587,3 +587,17 @@
   .targets-locked__skel--meta, .targets-locked__skel--fit { display: none; }
   .targets-locked .targets-locked__number { font-size: 44px; }
 }
+
+/* Asked once above the list: the regions the customer works in */
+.targets-area {
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px solid var(--color-border, #E2E7F0);
+  border-radius: 8px;
+  background: var(--color-surface, #fff);
+}
+.targets-area__title { margin: 0 0 4px; font-size: 16px; }
+.targets-area__text { margin: 0 0 12px; max-width: 70ch; font-size: 14px; }
+.targets-area .form-check { margin: 0; }
+.targets-area__text a { color: var(--color-primary, #6846DC); text-decoration: underline; }
+.targets-area .btn { margin-top: 12px; }

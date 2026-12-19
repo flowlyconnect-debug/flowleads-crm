@@ -92,9 +92,13 @@ def register_stream_settings_routes(settings_bp):
             settings.daily_digest_enabled = daily_digest_enabled
             # the "new targets" digest (also switchable on Kohteet) lives in the
             # organization's task settings; both digests are set here together
+            from app.listings.target_services import DIGEST_FREQUENCIES
             from app.tasks.settings import get_organization_settings
 
-            get_organization_settings(organization_id).targets_digest_enabled = targets_digest_enabled
+            task_settings = get_organization_settings(organization_id)
+            task_settings.targets_digest_enabled = targets_digest_enabled
+            if request.form.get("targets_digest_frequency") in DIGEST_FREQUENCIES:
+                task_settings.targets_digest_frequency = request.form["targets_digest_frequency"]
             log_audit(
                 "lead_settings_updated",
                 user_id=current_user.id,
@@ -133,6 +137,7 @@ def register_stream_settings_routes(settings_bp):
         return render_template(
             "settings/lead_settings.html",
             targets_digest_enabled=get_organization_settings(organization_id).targets_digest_enabled,
+            targets_digest_frequency=get_organization_settings(organization_id).targets_digest_frequency,
             settings=settings,
             stages=stages,
             users=users,

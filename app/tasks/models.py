@@ -61,6 +61,14 @@ class OrganizationSettings(db.Model):
     targets_digest_sent_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # "daily" or "weekly" (Mondays)
+    targets_digest_frequency: Mapped[str] = mapped_column(
+        String(10), default="daily", server_default="daily", nullable=False
+    )
+    # when the regions the customer works in were chosen; None = Kohteet asks
+    service_area_chosen_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     # unused since the "Hae kohteita" button was removed (16.11.2026); drop in a later release
     targets_fetched_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
