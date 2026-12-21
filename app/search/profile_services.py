@@ -47,6 +47,67 @@ def get_latest_job(profile_id: int) -> SearchJob | None:
     )
 
 
+def validate_regions(regions: list[str]) -> None:
+    if not regions:
+        raise SearchProfileServiceError("Valitse vähintään yksi alue.")
+    if ALL_FINLAND_REGION in regions:
+        if len(regions) > 1:
+            raise SearchProfileServiceError(
+                "Koko Suomi valitaan omana valintana, ei yhdessä muiden alueiden kanssa."
+            )
+    elif any(region not in FINNISH_REGIONS for region in regions):
+        raise SearchProfileServiceError("Valitse maakunnat listasta.")
+
+
+def form_regions(form) -> list[str]:
+    """Regions from a form with the region choice (components/service_area.html).
+    Nothing chosen = an empty list: the whole country is a choice, not a default."""
+    if form.get("region_mode") == "all_finland":
+        return [ALL_FINLAND_REGION]
+    chosen = set(form.getlist("regions"))
+    return [region for region in FINNISH_REGIONS if region in chosen]
+
+
+def needs_service_area(organization_id: int) -> bool:
+    """True while nobody has said where the customer works and an active
+    profile still covers the whole country."""
+    from app.tasks.settings import get_organization_settings
+
+    if get_organization_settings(organization_id).service_area_chosen_at is not None:
+        return False
+    return bool(_whole_country_profiles(organization_id))
+
+
+def _whole_country_profiles(organization_id: int) -> list[SearchProfile]:
+    return [
+        profile
+        for profile in list_profiles(organization_id)
+        if profile.is_active and ALL_FINLAND_REGION in (profile.regions or [])
+    ]
+
+
+def mark_service_area_chosen(organization_id: int) -> None:
+    from app.tasks.settings import get_organization_settings
+
+    get_organization_settings(organization_id).service_area_chosen_at = datetime.now(timezone.utc)
+
+
+def set_service_area(organization_id: int, regions: list[str]) -> list[SearchProfile]:
+    """Narrow the active whole-country profiles to the regions the customer
+    works in. Profiles someone already narrowed are left alone. Returns the
+    changed profiles; the scheduler rebuilds their matches."""
+    validate_regions(regions)
+    changed = []
+    if ALL_FINLAND_REGION not in regions:
+        for profile in _whole_country_profiles(organization_id):
+            profile.regions = list(regions)
+            profile.needs_rematch = True
+            profile.updated_at = datetime.now(timezone.utc)
+            changed.append(profile)
+    mark_service_area_chosen(organization_id)
+    return changed
+
+
 def _validate_profile_fields(
     *,
     name: str,
@@ -62,17 +123,7 @@ def _validate_profile_fields(
         raise SearchProfileServiceError("Valitse vähintään yksi remonttityyppi.")
     if remonttityyppi not in REMONTTITYYPIT:
         raise SearchProfileServiceError("Valitse kelvollinen remonttityyppi.")
-    if not regions:
-        raise SearchProfileServiceError("Valitse vähintään yksi alue.")
-    if ALL_FINLAND_REGION in regions:
-        if len(regions) > 1:
-            raise SearchProfileServiceError(
-                "Koko Suomi valitaan omana valintana, ei yhdessä muiden alueiden kanssa."
-            )
-    else:
-        invalid_regions = [region for region in regions if region not in FINNISH_REGIONS]
-        if invalid_regions:
-            raise SearchProfileServiceError("Valitse maakunnat listasta.")
+    validate_regions(regions)
     if schedule_description not in SEARCH_SCHEDULES:
         raise SearchProfileServiceError("Valitse kelvollinen aikataulu.")
     if crm_api_key is not None and len(crm_api_key) > 200:

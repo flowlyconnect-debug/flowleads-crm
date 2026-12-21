@@ -32,7 +32,7 @@ from app.core.security import validate_password
 from app.extensions import db
 from app.search.models import SearchProfile
 from app.search.constants import DEFAULT_TIMING_YEARS
-from app.search.profile_services import SearchProfileServiceError, activate_profile, create_profile
+from app.search.profile_services import SearchProfileServiceError, activate_profile, create_profile, mark_service_area_chosen
 from app.users.models import Organization, User
 from app.users.services import UserServiceError, create_organization, create_user
 
@@ -228,11 +228,11 @@ def accept_invite(
     regions: list[str] | None = None,
     enabled_features: list[str] | None = None,
 ) -> InviteAcceptanceResult:
-    """The customer only sets a password: the profile covers the whole country
-    (regions are narrowed with the Kohteet filters, or later in settings)."""
-    from app.search.constants import ALL_FINLAND_REGION
-
-    regions = list(regions or []) or [ALL_FINLAND_REGION]
+    """The customer sets a password and says where they work. The whole
+    country ("Koko Suomi") is a choice, never a default."""
+    regions = list(regions or [])
+    if not regions:
+        raise InviteServiceError("Valitse alue, jolla teette urakoita.", "missing_regions")
     if not invite.is_valid():
         raise InviteServiceError("Kutsu ei ole enää voimassa.", "invite_invalid")
 
@@ -263,6 +263,7 @@ def accept_invite(
             timing_within_years=DEFAULT_TIMING_YEARS,
         )
 
+        mark_service_area_chosen(organization.id)
         organization.enabled_features = chosen_features
         invite.accepted_at = datetime.now(timezone.utc)
         if organization.subscription_started_at is None:

@@ -98,7 +98,7 @@ def test_onboarding_and_invite_start_contract_at_once(app, mails):
         )
         db.session.commit()
         assert invite.organization.subscription_status == "active"
-        accept_invite(invite.invite, password="securepassword1")
+        accept_invite(invite.invite, password="securepassword1", regions=["Uusimaa"])
         db.session.commit()
         org = db.session.get(Organization, invite.organization.id)
         assert billing.subscription_state(org).status == "active" and org.subscription_started_at is not None

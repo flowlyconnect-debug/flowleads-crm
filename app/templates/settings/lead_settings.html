@@ -56,12 +56,18 @@
               <p class="form-helper">Nämä tagit lisätään jokaiseen saapuvaan liidiin</p>
             </div>
 
-            <h2 class="form-section-title">Päiväkoosteet</h2>
+            <h2 class="form-section-title">Koosteet</h2>
             <div class="form-group">
               <label class="form-check">
                 <input type="checkbox" name="targets_digest_enabled" value="y"
                   {% if targets_digest_enabled %}checked{% endif %}>
-                Uudet kohteet: ilmoitus ja sähköposti aamuisin kaikille käyttäjille
+                Uudet kohteet: ilmoitus ja sähköposti kaikille käyttäjille
+              </label>
+              <label class="form-label">Kuinka usein uudet kohteet
+                <select name="targets_digest_frequency" class="form-input">
+                  <option value="daily"{% if targets_digest_frequency == 'daily' %} selected{% endif %}>Joka aamu</option>
+                  <option value="weekly"{% if targets_digest_frequency == 'weekly' %} selected{% endif %}>Maanantaisin</option>
+                </select>
               </label>
               <label class="form-check">
                 <input type="checkbox" name="daily_digest_enabled" value="y"

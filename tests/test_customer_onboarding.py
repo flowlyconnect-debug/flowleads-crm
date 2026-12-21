@@ -161,7 +161,7 @@ def test_superadmin_customers_new_get_renders_form(client, app):
     assert "Luo uusi asiakas" in page
     assert 'name="organization_name"' in page
     assert 'name="remonttityypit"' in page
-    assert 'name="regions"' not in page  # no region choice at onboarding
+    assert 'name="regions"' in page and 'name="region_mode"' in page
     assert "Putkiremontti" in page
 
 
