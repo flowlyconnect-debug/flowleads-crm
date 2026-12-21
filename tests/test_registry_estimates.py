@@ -135,7 +135,8 @@ def test_kohteet_lead_and_timeline_say_ennuste(app, client, synced):
         assert row["estimate"] is True
         strip = pts_strip(match.listing.renovations, now=NOW)
         assert any(m.get("estimate") for cell in strip["years"] for m in cell["marks"])
-        email, match_id = user.email, match.id
+        # ids are read here: target_rows commits when a stored score has aged, which expires the objects
+        email, match_id, org_id = user.email, match.id, org.id
 
     client.post("/auth/login", data={"email": email, "password": PASSWORD})
     with client.session_transaction() as session:
@@ -144,7 +145,7 @@ def test_kohteet_lead_and_timeline_say_ennuste(app, client, synced):
     assert 'class="target-row__estimate"' in html and "pts__m--estimate" in html
 
     with app.app_context():
-        result = targets.transfer_targets(org.id, [match_id], now=NOW)
+        result = targets.transfer_targets(org_id, [match_id], now=NOW)
         lead = db.session.get(Lead, result["lead_ids"][0])
         assert "Ennuste (Lämmitysjärjestelmän remontti)" in lead.notes
         lead_id = lead.id
