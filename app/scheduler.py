@@ -303,6 +303,16 @@ def register_scheduler_jobs(scheduler: BlockingScheduler, app) -> None:
                     # both re-read rows their loose ILIKE prefilter finds but
                     # leaves unchanged: once per scheduler start is enough
                     backfill_text_types()  # renovation types read from the listing text
+                    from app.listings.text_types import correct_facade_types
+
+                    try:
+                        # window and door jobs stored as facade renovations
+                        corrected = correct_facade_types()
+                        if corrected["listings"]:
+                            logger.info("Facade types corrected: %s", corrected)
+                    except Exception:
+                        db.session.rollback()
+                        logger.exception("Correcting facade types failed")
                     from app.listings.stages import clean_old_evidence
 
                     clean_old_evidence()  # the analyser's own reminders out of older evidence

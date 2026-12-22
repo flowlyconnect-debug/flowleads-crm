@@ -497,9 +497,9 @@ def _nav_targets_count() -> int:
         org_id = _nav_org_id()
         if not org_id:
             return 0
-        from app.listings.target_services import count_targets
+        from app.listings.target_services import count_available
 
-        return count_targets(org_id)
+        return count_available(org_id)
     except Exception:
         from app.extensions import db
 

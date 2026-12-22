@@ -26,10 +26,15 @@
         Ennakoi: taloyhtiöt, joilla urakkasi remonttia ei ole vielä päätetty eikä suunniteltu. Tarve näkyy iästä,
         lämmitystavasta tai maininnasta. Hyviä yhteydenottoja ennen kuin hanke alkaa.
         <a href="{{ tab_url('available') }}">Takaisin kohteisiin</a>
+        {% elif tab == 'nophone' %}
+        Remontti on tiedossa, mutta isännöitsijän tai hallituksen puhelinnumero puuttuu.
+        Kohde siirtyy soitettaviin heti, kun numero löytyy.
+        <a href="{{ tab_url('available') }}">Takaisin kohteisiin</a>
         {% elif is_hidden_tab %}
         Piilottamasi kohteet. Palauta, jos haluat ne takaisin listalle.
         {% else %}
         {% if available_count %}<strong>{{ available_count }} {{ 'taloyhtiö sopii' if available_count == 1 else 'taloyhtiötä sopii' }} profiiliisi.</strong>{% endif %}
+        {% if nophone_count %}Näissä on puhelinnumero tiedossa. Ilman numeroa on lisäksi <a href="{{ tab_url('nophone') }}">{{ nophone_count }}</a>.{% endif %}
         Näytämme taloyhtiöt, joissa {{ rule.types|join(' tai ')|lower if rule.types and rule.types|length <= 2 else 'jokin urakoistasi' }}
         on päätetty tai suunniteltu{% if rule.until %} ja alkaa viimeistään {{ rule.until }}{% endif %}.
         Jokaisella rivillä lukee, miksi se näkyy.
@@ -58,6 +63,12 @@
         <a href="{{ tab_url('available') }}" class="leads-opp-tab{% if tab == 'available' %} is-active{% endif %}"{% if tab == 'available' %} aria-current="page"{% endif %}>
           Kohteet <span class="targets-tab-count">{{ available_count }}</span>
         </a>
+        {% if tab == 'nophone' or nophone_count %}
+        <a href="{{ tab_url('nophone') }}" class="leads-opp-tab{% if tab == 'nophone' %} is-active{% endif %}"{% if tab == 'nophone' %} aria-current="page"{% endif %}
+           title="Taloyhtiöt, joiden isännöitsijän tai hallituksen puhelinnumeroa ei ole tiedossa">
+          Numero puuttuu <span class="targets-tab-count">{{ nophone_count }}</span>
+        </a>
+        {% endif %}
         {% if tab == 'need' or (need_tab and need_count) %}
         <a href="{{ tab_url('need') }}" class="leads-opp-tab{% if tab == 'need' %} is-active{% endif %}"{% if tab == 'need' %} aria-current="page"{% endif %}
            title="Taloyhtiöt, joilla urakkasi remontti on vasta tarve">
@@ -125,10 +136,12 @@
         })();
       </script>
       {{ filter_select('city', 'Kunta' if filters.get('region') else 'Kaupunki', filter_options.cities, 'Koko maakunta' if filters.get('region') else 'Kaikki kaupungit') }}
+      {% if not nophone_count or tab in ('need', 'hidden') or filters.get('contact') == '1' %}
       <label class="targets-filter targets-filter--check">
         <input type="checkbox" name="contact" value="1"{% if filters.get('contact') == '1' %} checked{% endif %} onchange="flSubmitFilters(this.form)">
         <span>Vain yhteystiedolliset</span>
       </label>
+      {% endif %}
       {% if filtered %}<a class="targets-filters__clear" href="{{ tab_url(tab) }}">Tyhjennä rajaukset</a>{% endif %}
       <noscript><button type="submit" class="btn btn-secondary btn-sm">Rajaa</button></noscript>
     </form>
@@ -256,9 +269,17 @@
     </form>
     {% endif %}
 
+    {% if nophone_hits and rows %}
+    <p class="targets-nophone" role="status">
+      Näillä rajauksilla on lisäksi {{ nophone_hits }} {{ 'kohde' if nophone_hits == 1 else 'kohdetta' }} ilman puhelinnumeroa.
+      <a href="{{ url_for('targets.index', tab='nophone', **dict(org_query, **current_params)) }}">Näytä {{ 'se' if nophone_hits == 1 else 'ne' }}</a>
+    </p>
+    {% endif %}
     {% if not rows %}
     <div class="targets-empty">
-      {% if filtered %}
+      {% if filtered and nophone_hits %}
+        {{ empty_state(none, "Ei soitettavia kohteita näillä rajauksilla", "Osumia on " ~ nophone_hits ~ ", mutta puhelinnumero puuttuu vielä.", "Näytä ilman numeroa", url_for('targets.index', tab='nophone', **dict(org_query, **current_params))) }}
+      {% elif filtered %}
         {{ empty_state(none, "Ei osumia näillä rajauksilla", "Kokeile toista hakusanaa tai väljempiä rajauksia.", "Tyhjennä rajaukset", tab_url(tab)) }}
       {% elif is_hidden_tab %}
         {{ empty_state(none, "Ei piilotettuja kohteita", "Kohteet, jotka piilotat, löytyvät täältä.") }}
@@ -350,7 +371,8 @@
             {% if contact.isannoitsija %}<a class="target-row__company" href="{{ url_for('insights.manager_detail', name=contact.isannoitsija, **org_query) }}" title="Avaa isännöitsijän kaikki kohteet">{{ contact.isannoitsija }}</a>
             {% elif contact.contact_status in ('pending', 'processing') %}<span class="target-row__wait">isännöitsijä haussa</span>
             {% else %}<span class="target-row__wait">isännöitsijää ei löytynyt</span>{% endif %}
-            {% if contact.isannoitsija_puh %}<a class="target-row__phone mono" href="tel:{{ contact.isannoitsija_puh|replace(' ', '') }}" title="Soita isännöitsijälle">{{ contact.isannoitsija_puh }}</a>{% endif %}
+            {% if contact.isannoitsija_puh %}<a class="target-row__phone mono" href="tel:{{ contact.isannoitsija_puh|replace(' ', '') }}" title="Soita isännöitsijälle">{{ contact.isannoitsija_puh }}</a>
+            {% elif row.people.chair and row.people.chair.phone %}<a class="target-row__phone mono" href="tel:{{ row.people.chair.phone|replace(' ', '') }}" title="Soita hallituksen puheenjohtajalle">{{ row.people.chair.phone }}</a><span class="target-row__wait">hallituksen pj</span>{% endif %}
           </div>
           <div class="target-row__fit">
             <details class="target-score target-score--{{ row.score_level }}">

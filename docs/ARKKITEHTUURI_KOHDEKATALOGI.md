@@ -302,6 +302,15 @@ täsmätään uudelleen (`forecast._rematch`).
 
 ## Kuratoidut kohteet: profiiliin sopivat, selitettyinä (18.11.2026)
 
+**Soitettavat ensin (22.12.2026).** Kohteet-sivu avautuu kohteisiin, joissa isännöitsijän tai hallituksen
+puheenjohtajan puhelinnumero on tiedossa millä tahansa taloyhtiön ilmoituksella. Muut ovat välilehdellä "Numero puuttuu"
+(`?tab=nophone`) ja siirtyvät soitettaviin, kun numero löytyy. Sivupalkin ja kojelaudan luku on soitettavien määrä. Jos
+yhdelläkään ei ole numeroa, jakoa ei tehdä (`target_services.main_segment`). Ylläpidon asiakaslista laskee molemmat.
+
+**Julkisivu vai ikkunat (22.12.2026).** Jos julkisivuremontiksi merkityn rivin oma todiste kertoo vain ikkunoista tai ovista,
+tyyppi vaihtuu muotoon "Ikkuna- ja oviremontti" (`text_types.correct_facade_type`): tuonnissa ja analyysissa heti, vanhoille
+riveille kerran ajastimen käynnistyessä. Liideihin ja piilotettuihin ei kosketa. Audit-lokissa `facade_types_corrected`.
+
 Kohteet-sivu näyttää sen, mikä sopii asiakkaan profiiliin, ei kiinteää määrää parhaita. Taloyhtiö näkyy, kun
 - sen remontti on asiakkaan urakka ja profiilin alueella (oletus Koko Suomi, asiakas rajaa suodattimilla),
 - remontti on **päätetty tai suunniteltu** ja
@@ -423,6 +432,7 @@ saaneille, uudelleenjulkaisu, ennuste-merkinnät Kohteissa, aikajanalla ja liidi
   (automaattinen luonti päällä `auto_create_leads`-fixturella).
 - `tests/test_catalogue_filters_and_onboarding.py`: lisäsuodattimet, esikatselu, liidi per taloyhtiö, säilytys,
   hälytys, salasanan vaihtopakko ja valinnaiset toiminnot.
+- `tests/test_callable_targets.py`, `tests/test_facade_type_correction.py`: soitettavat ensin ja julkisivutyypin korjaus.
 - `tests/test_listing_import.py`: CSV- ja API-tuonti, liidit tuoduista kohteista, virherivit.
 - `tests/test_n8n_catalogue_e2e.py`: ajaa kolme generoitua n8n-workflowta node kerrallaan
   (`tests/n8n_sim/executor.js`, mini-n8n) oikeaa paikallista CRM-palvelinta vasten. Oikotie, Finder,

@@ -125,6 +125,97 @@ _EXCLUDE: dict[str, re.Pattern] = {
     ),
     APARTMENTS: re.compile(r"putk|linjasaneer|viemar|vesikalust|hano|hanat|sekoittaj|" + _COMMON_PLACES),
 }
+# 22.12.2026: import files and older analyses put window and door jobs under
+# "Julkisivuremontti". A facade row whose own evidence names windows or doors
+# and no work on the walls, balconies or surfaces is not a facade job. Wide on
+# purpose: any of these words, or no window or door word at all, keeps the row.
+FACADE = "Julkisivuremontti"
+_FACADE_WORDS = re.compile(
+    r"julkisi|julkisv|jukisi|facade|exterior|rappau|rapatt|rappaa|parveke(?!\w*-?ov)|parvekk(?!\w*-?ov)|terass|kuisti|luhti|luhtie"
+    r"|seina|paaty|paady|sokkel|perusmuur|elementt|elasti|sauma|saumo|maala(?!mp)|maalip|vaipa|vaipp|ulkover|ulkovuor|ulkopuol|ulkopin"
+    r"|verho|vuorau|vuorilau|laudoi|lauta|laato|laatt|puuosa|puuosi|puurak|tiili|betoni|erist|kylmasil|ikkunapel|mineriit"
+)
+_WINDOW_DOOR_WORDS = re.compile(r"ikkun|\b(\w*[a-z]-?)?ov(i|et|ien|ia|en)\b|oviremont")
+_LOCK_WORDS = re.compile(r"ovipuhel|oviautom|ikkunanpes|ikkunoiden pes")
+
+
+def window_door_only(evidence: str | None) -> bool:
+    """The evidence of a facade row tells of window or door work and of no facade work."""
+    folded = _fold(evidence)
+    if not folded or _FACADE_WORDS.search(folded):
+        return False
+    return any(
+        _WINDOW_DOOR_WORDS.search(_fold(clause)) and not _LOCK_WORDS.search(_fold(clause)) and not done_clause(clause)
+        for clause in _CLAUSE_RE.split(evidence or "")
+    )
+
+
+def correct_facade_type(listing: Listing) -> bool:
+    """Turn such a facade row into "Ikkuna- ja oviremontti", or drop it when
+    the listing has that type already. Permits and register estimates have
+    their own rules. No commit."""
+    if listing.source == "lupapiste" or listing.is_estimate:
+        return False
+    row = next((r for r in listing.renovations if r.remonttityyppi == FACADE), None)
+    if row is None or not window_door_only(row.evidence):
+        return False
+    if any(r.remonttityyppi == WINDOWS_DOORS for r in listing.renovations):
+        listing.renovations.remove(row)
+    else:
+        row.remonttityyppi = WINDOWS_DOORS
+    return True
+
+
+FACADE_AUDIT_ACTION = "facade_types_corrected"
+
+
+def correct_facade_types(*, dry_run: bool = False) -> dict:
+    """Listings stored earlier: correct the type and rematch. A waiting target
+    a profile no longer wants is removed (match_listing); leads and hidden
+    targets are never touched. The audit row keeps the listing ids."""
+    from app.core.audit import log_audit
+    from app.listings.forecast import compute_outlooks
+    from app.listings.models import ListingMatch
+    from app.listings.services import match_listing
+
+    rows = (
+        db.session.query(Listing.id, ListingRenovation.evidence)
+        .join(ListingRenovation, ListingRenovation.listing_id == Listing.id)
+        .filter(
+            ListingRenovation.remonttityyppi == FACADE,
+            ListingRenovation.evidence.isnot(None),
+            Listing.is_estimate.is_(False),
+            Listing.source != "lupapiste",
+        )
+        .all()
+    )
+    ids = sorted(listing_id for listing_id, evidence in rows if window_door_only(evidence))
+    result = {"listings": len(ids), "targets_removed": 0, "targets_added": 0}
+    if dry_run or not ids:
+        return result
+
+    companies = set()
+    for start in range(0, len(ids), 200):
+        batch = ids[start : start + 200]
+        waiting = ListingMatch.query.filter(ListingMatch.listing_id.in_(batch), ListingMatch.status == "pending")
+        before, added = waiting.count(), 0
+        for listing in Listing.query.filter(Listing.id.in_(batch)).all():
+            if not correct_facade_type(listing):
+                continue
+            db.session.flush()
+            added += len(match_listing(listing))
+            if listing.housing_id:
+                companies.add(listing.housing_id)
+        result["targets_added"] += added
+        result["targets_removed"] += before + added - waiting.count()
+        log_audit(FACADE_AUDIT_ACTION, target_type="listings", metadata={"listing_ids": batch})
+        # the type and its targets together: an interrupted run leaves nothing half done
+        db.session.commit()
+    if companies:
+        compute_outlooks(company_ids=sorted(companies))
+    return result
+
+
 # SQL prefilter for the backfill (ILIKE, so accents as written)
 _SQL_HINTS: dict[str, tuple[str, ...]] = {
     VENTILATION: ("%ilmanvaih%", "%IV-%", "%ilmamäär%", "%poistoilma%"),

@@ -596,9 +596,10 @@ def save_analysis(listing_id: int, payload: dict, *, now: datetime | None = None
         )
     for renovation in best.values():
         listing.renovations.append(renovation)
-    from app.listings.text_types import add_text_types
+    from app.listings.text_types import add_text_types, correct_facade_type
 
     add_text_types(listing)  # e.g. ventilation, attic insulation, LVI jobs mentioned in the text
+    correct_facade_type(listing)  # window and door jobs a source calls a facade renovation
 
     listing.analysis_status = "done"
     listing.analyzed_at = now
