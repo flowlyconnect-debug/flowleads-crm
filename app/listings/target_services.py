@@ -26,10 +26,12 @@ from app.search.municipalities import region_municipalities
 PER_PAGE = 25
 MAX_BULK = 200
 # tab on the page -> match status
-TABS = {"available": "pending", "need": "pending", "hidden": "dismissed"}
+TABS = {"available": "pending", "nophone": "pending", "need": "pending", "hidden": "dismissed"}
 # which targets a tab lists: "main" = decided or planned renovations (A-C),
-# "need" = only a need (class T, the Tarve tab), None = both (the hidden tab)
-TAB_SEGMENTS = {"available": "main", "need": "need", "hidden": None}
+# "need" = only a need (class T, the Tarve tab), None = both (the hidden tab).
+# "callable" and "nophone" split "main" by whether anyone can be called; use
+# tab_segment(), not this directly: the split is off while nothing is callable
+TAB_SEGMENTS = {"available": "callable", "nophone": "nophone", "need": "need", "hidden": None}
 _LEAD_STATUSES = ("lead_created", "merged")
 
 
@@ -49,9 +51,53 @@ def _segment_filter(segment: str | None):
         return false() if segment == "need" else None
     if segment == "need":
         return ListingMatch.tier == NEED_TIER
-    if segment == "main":
+    if segment in ("main", "callable", "nophone"):
         return or_(ListingMatch.tier.is_(None), ListingMatch.tier != NEED_TIER)
     return None
+
+
+def _filled(column):
+    return func.length(func.trim(func.coalesce(column, ""))) > 0
+
+
+def _phone_filter(segment: str | None):
+    """Whether someone of the housing company can be called: the property
+    manager or the board chair, on any of the company's listings."""
+    if segment not in ("callable", "nophone"):
+        return None
+    has_phone = or_(_filled(Listing.isannoitsija_puh), _filled(Listing.hallitus_pj_puh))
+    # coalesce: a listing without a company key would otherwise be NULL, in neither list
+    with_phone = func.coalesce(_company_wide(db.session.query(Listing.id).filter(has_phone)), False)
+    return with_phone if segment == "callable" else ~with_phone
+
+
+def callable_count(organization_id: int) -> int:
+    """Targets with a number to call. Counted once per page view: the page, its
+    tabs and the sidebar all need it, and it reads the whole catalogue."""
+    from flask import has_request_context, request
+
+    if not has_request_context() or request.method != "GET":
+        return count_targets(organization_id, segment="callable")
+    counts = request.environ.setdefault("flowleads.callable_counts", {})
+    if organization_id not in counts:
+        counts[organization_id] = count_targets(organization_id, segment="callable")
+    return counts[organization_id]
+
+
+def main_segment(organization_id: int) -> str:
+    """What the Kohteet page opens with: the targets that have a number to
+    call. While none has, all of them, so the page is never empty when there
+    is something to show."""
+    return "callable" if callable_count(organization_id) else "main"
+
+
+def tab_segment(organization_id: int, tab: str) -> str | None:
+    return main_segment(organization_id) if tab == "available" else TAB_SEGMENTS[tab]
+
+
+def count_available(organization_id: int) -> int:
+    """The number beside "Kohteet" (tab, sidebar, dashboard)."""
+    return callable_count(organization_id) or count_targets(organization_id)
 
 
 def _visible_match_ids(
@@ -90,6 +136,9 @@ def _visible_match_ids(
     segment_filter = _segment_filter(segment)
     if segment_filter is not None:
         query = query.filter(segment_filter)
+    phone_filter = _phone_filter(segment)
+    if phone_filter is not None:
+        query = query.filter(phone_filter)
     return query
 
 
@@ -667,13 +716,10 @@ def _apply_target_filters(query, filters: dict):
 
 
 def _has_contact_clause():
-    def filled(column):
-        return func.length(func.trim(func.coalesce(column, ""))) > 0
-
     return or_(
-        filled(Listing.isannoitsija_email),
-        filled(Listing.isannoitsija_puh),
-        *[filled(getattr(Listing, name)) for name in _EXTRA_CONTACT_COLUMNS if hasattr(Listing, name)],
+        _filled(Listing.isannoitsija_email),
+        _filled(Listing.isannoitsija_puh),
+        *[_filled(getattr(Listing, name)) for name in _EXTRA_CONTACT_COLUMNS if hasattr(Listing, name)],
     )
 
 
@@ -799,8 +845,10 @@ def target_row(
     renovations = sorted(best.values(), key=lambda r: (r is not renovation, -r.confidence)) or (
         [renovation] if renovation else []
     )
-    # contacts: the first listing of the company that has them
-    contact = next((other for other in company if other.has_contact), None) or next(
+    # contacts: the first listing of the company with a phone number, else with any contact
+    contact = next((other for other in company if (other.isannoitsija_puh or "").strip()), None) or next(
+        (other for other in company if other.has_contact), None
+    ) or next(
         (other for other in company if other.isannoitsija), listing
     )
     from app.listings.contacts import company_contacts
@@ -1504,7 +1552,7 @@ def top_target_rows(organization_id: int, limit: int = 5) -> list[dict]:
     """The best targets for the dashboard, as Kohteet rows (fit order)."""
     from app.listings.fit_services import learn_preferences, score_matches
 
-    page = list_targets(organization_id, page=1, per_page=limit)
+    page = list_targets(organization_id, page=1, per_page=limit, segment=main_segment(organization_id))
     wanted_types = organization_wanted_types(organization_id)
     fits = score_matches(page.items, learn_preferences(organization_id, wanted_types))
     return [target_row(match, wanted_types, fits.get(match.id)) for match in page.items]

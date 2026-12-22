@@ -798,7 +798,7 @@ def dashboard():
         new_leads.append(lead)
 
     from app.billing.services import targets_locked
-    from app.listings.target_services import count_targets, top_target_rows
+    from app.listings.target_services import count_available, top_target_rows
     from app.tasks.call_list import call_list, call_row
 
     due_calls = call_list(organization_id, user_id=current_user.id)["due"]
@@ -808,7 +808,7 @@ def dashboard():
     return render_template(
         "analytics/dashboard.html",
         org_picker=False,
-        targets_available=count_targets(organization_id),
+        targets_available=count_available(organization_id),
         dash_targets=[] if dash_targets_locked else top_target_rows(organization_id, limit=5),
         targets_locked=dash_targets_locked,
         dash_calls=dash_calls,

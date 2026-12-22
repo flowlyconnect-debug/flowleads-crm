@@ -280,6 +280,16 @@
   .targets-filter { flex: 1 1 44%; }
 }
 
+.targets-nophone {
+  margin: 0;
+  padding: 10px 16px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.targets-nophone a { color: var(--color-accent-emphasis); text-decoration: underline; }
+
 .targets-digest {
   display: flex;
   flex-wrap: wrap;

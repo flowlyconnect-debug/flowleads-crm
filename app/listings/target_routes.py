@@ -17,11 +17,13 @@ from app.listings.target_services import (
     FILTER_KEYS,
     SIZE_OPTIONS,
     SORT_OPTIONS,
-    TAB_SEGMENTS,
+    tab_segment,
     need_tab_enabled,
     TABS,
     target_filter_options,
     organization_wanted_types,
+    callable_count,
+    count_available,
     count_targets,
     waiting_summary,
     dismiss_targets,
@@ -122,6 +124,8 @@ def _page_state():
     tab = request.args.get("tab")
     if tab not in TABS or (tab == "need" and not need_tab_enabled()):
         tab = "available"
+    if tab == "nophone" and not callable_count(organization_id):
+        tab = "available"  # nothing callable: the first tab lists them all
     profiles = list_profiles(organization_id)
     profile_id = request.args.get("profile_id", type=int)
     if profile_id not in {p.id for p in profiles}:
@@ -162,7 +166,7 @@ def ask():
         params["profile_id"] = profile_id
     if not text:
         return redirect(url_for("targets.index", **params))
-    result = interpret(text, target_filter_options(organization_id, TABS[tab], segment=TAB_SEGMENTS[tab]))
+    result = interpret(text, target_filter_options(organization_id, TABS[tab], segment=tab_segment(organization_id, tab)))
     params.update(result["params"])
     if result["search"]:
         params["search"] = result["search"]
@@ -191,7 +195,7 @@ def map_view():
         filters=filters,
         page=1,
         per_page=MAX_MAP_POINTS,
-        segment=TAB_SEGMENTS[tab],
+        segment=tab_segment(organization_id, tab),
     )
     rows = target_rows(organization_id, pagination.items, organization_wanted_types(organization_id))
     points = map_points(rows)
@@ -249,6 +253,7 @@ def index():
             organization_id=organization_id,
             org_query=org_query_suffix(organization_id),
         )
+    segment = tab_segment(organization_id, tab)
     pagination = list_targets(
         organization_id,
         status=TABS[tab],
@@ -256,7 +261,7 @@ def index():
         search=search,
         filters=filters,
         page=request.args.get("page", 1, type=int) or 1,
-        segment=TAB_SEGMENTS[tab],
+        segment=segment,
     )
     if not pagination.items and pagination.total and pagination.page > 1:
         # the last page emptied out (everything on it was moved or hidden)
@@ -303,6 +308,17 @@ def index():
         and (seen if seen.tzinfo else seen.replace(tzinfo=timezone.utc)) > day_ago
     }
     current_params = _current_params(search, profile_id, filters)
+    # with a search or filter on, the list must not hide that the rest of the hits have no number
+    nophone_hits = 0
+    if segment == "callable" and current_params:
+        nophone_hits = list_targets(
+            organization_id,
+            profile_id=profile_id,
+            search=search,
+            filters={**filters, "sort": "newest"},
+            per_page=1,
+            segment="nophone",
+        ).total
     from app.core.usage import track
 
     track("targets_view", organization_id=organization_id)
@@ -320,7 +336,7 @@ def index():
         new_ids=new_ids,
         digest_enabled=digest_enabled,
         filters=filters,
-        filter_options=target_filter_options(organization_id, TABS[tab], filters, segment=TAB_SEGMENTS[tab]),
+        filter_options=target_filter_options(organization_id, TABS[tab], filters, segment=segment),
         sort_options=SORT_OPTIONS,
         size_options=SIZE_OPTIONS,
         transferred_leads=transferred_leads,
@@ -335,11 +351,14 @@ def index():
         search=search,
         profile_id=profile_id,
         profiles=profiles,
-        available_count=count_targets(organization_id, "pending"),
+        available_count=count_available(organization_id),
+        # 0 while nothing is callable: then the first tab lists them all
+        nophone_count=count_targets(organization_id, segment="nophone") if callable_count(organization_id) else 0,
+        nophone_hits=nophone_hits,
         need_count=count_targets(organization_id, "pending", segment="need"),
         need_tab=need_tab_enabled(),
         hidden_count=count_targets(organization_id, "dismissed"),
-        waiting=waiting_summary(organization_id, TAB_SEGMENTS[tab]) if TABS[tab] == "pending" else {"queued": 0, "below": 0},
+        waiting=waiting_summary(organization_id, "need" if tab == "need" else "main") if TABS[tab] == "pending" else {"queued": 0, "below": 0},
         organization_id=organization_id,
         org_query=org_query_suffix(organization_id),
         can_edit_profiles=current_user.role in ("admin", "superadmin"),
